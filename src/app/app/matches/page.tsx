@@ -1,18 +1,25 @@
 import { getTranslations, getLocale } from "next-intl/server"
+import { unstable_rethrow } from "next/navigation"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchPlayerMatches } from "@/lib/queries/matching"
 import { fetchPlayerMatchHistory } from "@/lib/queries/player-history"
 import { fetchReviewedMatchIds } from "@/lib/queries/reviews"
 import { fetchGroupMemberNames } from "@/lib/queries/group-members"
 import { fetchPlayerParticipationRecords } from "@/lib/queries/player-participation"
+import { fetchPlayerRounds } from "@/lib/queries/player-rounds"
+import { getRoundPurpose } from "@/lib/matching/round-config"
+import { roundDisplayName } from "@/lib/matching/round-display"
 import { PlayerMatchesSection } from "@/components/player/matches/PlayerMatchesSection"
+import { PlayerOpenMatchingRound } from "@/components/player/matches/PlayerOpenMatchingRound"
 import { PlayerParticipationRecords } from "@/components/player/profile/PlayerParticipationRecords"
 import { fetchMyActivityReviewRounds } from "@/lib/activity-reviews/queries"
 import { fetchMyMatchingPublications } from "@/lib/queries/matching-publications"
 
 export default async function PlayerMatchesPage() {
   const player = await requirePlayer()
-  const [t, locale, matches, history, reviewedIds, participation, reviewRounds, publications] = await Promise.all([
+  const now = new Date()
+  const initialNow = now.toISOString()
+  const [t, locale, matches, history, reviewedIds, participation, reviewRounds, publications, rounds] = await Promise.all([
     getTranslations("playerMatches"),
     getLocale(),
     fetchPlayerMatches(player.memberId),
@@ -21,7 +28,14 @@ export default async function PlayerMatchesPage() {
     fetchPlayerParticipationRecords(player.memberId),
     fetchMyActivityReviewRounds(),
     fetchMyMatchingPublications(),
+    fetchPlayerRounds(now).catch((error) => {
+      unstable_rethrow(error)
+      console.error("[PlayerMatchesPage] open matching rounds", error)
+      return []
+    }),
   ])
+  const submittedRoundIds = new Set(participation.filter((record) => !record.cancelled_at).map((record) => record.round.id))
+  const openMatchingRounds = rounds.filter((round) => getRoundPurpose(round.purpose) === "matching" && !submittedRoundIds.has(round.id))
   const labels = {
     partner: t("partner"), interests: t("interests"), socialStyle: t("socialStyle"),
     gameType: t("gameType"), review: t("review"), reviewed: t("reviewed"),
@@ -42,6 +56,26 @@ export default async function PlayerMatchesPage() {
       <h1 className="heading-display text-[2rem] font-semibold leading-tight tracking-tight">{t("pageTitle")}</h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("pageDescription")}</p>
     </header>
+    {openMatchingRounds.length > 0 && (
+      <section aria-labelledby="open-matching-title" className="space-y-2 has-[ul:empty]:hidden">
+        <h2 id="open-matching-title" className="text-base font-semibold tracking-tight">{t("openMatchingTitle")}</h2>
+        <ul className="space-y-2">
+          {openMatchingRounds.map((round) => (
+            <PlayerOpenMatchingRound
+              key={round.id}
+              initialNow={initialNow}
+              round={{
+                id: round.id,
+                title: roundDisplayName(round, locale),
+                status: round.status,
+                survey_start: round.survey_start,
+                survey_end: round.survey_end,
+              }}
+            />
+          ))}
+        </ul>
+      </section>
+    )}
     <PlayerMatchesSection
       matches={matches} history={history} memberId={player.memberId}
       nameMap={new Map(groupNames.map((member) => [member.id, member.name]))}
@@ -50,6 +84,6 @@ export default async function PlayerMatchesPage() {
       publications={publications}
       publicationLabels={{ unmatched: t("publicationUnmatched"), waiting: t("publicationWaiting"), withdrawn: t("publicationWithdrawn"), cancelled: t("publicationCancelled"), staffMessage: t("staffMessage") }}
     />
-    <PlayerParticipationRecords records={participation} reviewRounds={reviewRounds} initialNow={new Date().toISOString()} />
+    <PlayerParticipationRecords records={participation} reviewRounds={reviewRounds} initialNow={initialNow} />
   </div>
 }

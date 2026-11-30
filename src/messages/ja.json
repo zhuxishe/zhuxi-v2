@@ -702,6 +702,7 @@
     "cancelledHint": "キャンセル済み"
   },
   "playerMatches": {
+    "openMatchingTitle": "受付中のマッチング",
     "title": "マッチング結果",
     "detailTitle": "マッチング詳細",
     "emptyTitle": "マッチング記録なし",
@@ -737,7 +738,7 @@
     "matchEnded": "終了",
     "pageTitle": "参加履歴",
     "pageDescription": "申込み・アンケート・マッチングの状況を確認できます。",
-    "matchingTitle": "プレイヤーマッチング",
+    "matchingTitle": "マッチング結果",
     "matchingDescription": "既存の相手、相互評価、キャンセル申請の状況を確認できます。",
     "matchingEmpty": "公開済みのマッチングはまだありません。今後の結果はこちらに表示されます。",
     "recommendedTime": "おすすめの共通日時",
@@ -799,6 +800,7 @@
     "title": "申込・アンケート履歴",
     "description": "送信済みの申込内容やアンケートを確認できます。締切前は変更できます。",
     "empty": "申込・アンケートの履歴はまだありません",
+    "noCurrent": "進行中の申込やアンケートはありません。",
     "history": "過去の記録 · {count}",
     "browseAll": "イベント・マッチングを見る",
     "viewRecord": "内容を確認",

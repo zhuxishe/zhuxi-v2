@@ -23,9 +23,12 @@ export async function PlayerParticipationRecords({ records, initialNow, reviewRo
       <ClipboardCheck className="mx-auto mb-2 size-5 text-primary/60" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">{t("empty")}</p>
     </div>}
+    {history.length > 0 && current.length === 0 && additionalReviewRounds.length === 0 && (
+      <p className="text-sm text-muted-foreground">{t("noCurrent")}</p>
+    )}
     {additionalReviewRounds.map((round) => <ActivityReviewEntry key={round.roundId} round={round} locale={locale} showRoundTitle />)}
     {current.map((record) => <PlayerParticipationCard key={record.id} record={record} initialNow={initialNow} reviewRound={reviewRounds.find((round) => round.roundId === record.round.id)} />)}
-    {history.length > 0 && <details open={current.length === 0} className="group">
+    {history.length > 0 && <details className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg px-1 text-xs font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
         {t("history", { count: history.length })}<ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>

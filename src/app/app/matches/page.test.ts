@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   participation: [] as PlayerParticipationRecord[],
   reviewedIds: new Set<string>(),
   participationQuery: vi.fn(),
+  roundsQuery: vi.fn(),
   groupQuery: vi.fn(),
   reviewRounds: [] as ActivityReviewRound[],
   publications: [] as import("@/lib/matching/publication-display").MatchingPublication[],
@@ -26,6 +27,7 @@ vi.mock("@/lib/queries/player-history", () => ({ fetchPlayerMatchHistory: async 
 vi.mock("@/lib/queries/reviews", () => ({ fetchReviewedMatchIds: async () => mocks.reviewedIds }))
 vi.mock("@/lib/queries/group-members", () => ({ fetchGroupMemberNames: (...args: unknown[]) => mocks.groupQuery(...args) }))
 vi.mock("@/lib/queries/player-participation", () => ({ fetchPlayerParticipationRecords: (...args: unknown[]) => mocks.participationQuery(...args) }))
+vi.mock("@/lib/queries/player-rounds", () => ({ fetchPlayerRounds: (...args: unknown[]) => mocks.roundsQuery(...args) }))
 vi.mock("@/lib/activity-reviews/queries", () => ({ fetchMyActivityReviewRounds: async () => mocks.reviewRounds }))
 vi.mock("@/lib/queries/matching-publications", () => ({ fetchMyMatchingPublications: async () => mocks.publications }))
 vi.mock("@/lib/matching/use-survey-window", () => ({ useSurveyWindow: () => "open" }))
@@ -56,6 +58,7 @@ describe("participation page composition", () => {
     mocks.reviewRounds = []
     mocks.publications = []
     mocks.participationQuery.mockImplementation(async () => mocks.participation)
+    mocks.roundsQuery.mockReset().mockResolvedValue([])
     mocks.groupQuery.mockResolvedValue([])
   })
 
@@ -63,11 +66,62 @@ describe("participation page composition", () => {
     const html = await renderPage()
     expect(html).toContain("matchingEmpty")
     expect(html).toContain('id="participation"')
+    expect(html).not.toContain('id="open-matching-title"')
     expect(html).toContain("秋季迎新派对")
     expect(html).toContain('href="/app/matches/rounds/autumn"')
     expect(html).not.toContain('href="/app/matching/survey?round=autumn&amp;from=participation"')
     expect(mocks.participationQuery).toHaveBeenCalledWith("self")
     expect(html.indexOf('id="matching"')).toBeLessThan(html.indexOf('id="participation"'))
+  })
+
+  it("puts unsubmitted matching rounds above results in the open-round query's deadline order", async () => {
+    const early = { ...registration.round, id: "early", round_name: "先截止的一期", purpose: "matching", survey_end: "2050-09-29T00:00:00Z" }
+    const late = { ...early, id: "late", round_name: "后截止的一期", survey_end: "2050-10-01T00:00:00Z" }
+    const submitted = { ...early, id: "submitted-matching", round_name: "已填问卷" }
+    mocks.roundsQuery.mockResolvedValue([submitted, early, registration.round, { ...early, id: "notice", purpose: "announcement" }, late])
+    mocks.participation = [registration, { ...registration, id: "saved-matching", round: submitted }]
+    mocks.matches = [pair]
+
+    const html = await renderPage()
+    const openSectionStart = html.indexOf('aria-labelledby="open-matching-title"')
+    const resultsStart = html.indexOf('id="matching"')
+    const openSection = html.slice(openSectionStart, resultsStart)
+
+    expect(openSectionStart).toBeGreaterThan(-1)
+    expect(openSectionStart).toBeLessThan(resultsStart)
+    expect(openSection).toContain('href="/app/matching/survey?round=early"')
+    expect(openSection).toContain('href="/app/matching/survey?round=late"')
+    expect(openSection.indexOf("先截止的一期")).toBeLessThan(openSection.indexOf("后截止的一期"))
+    expect(openSection).not.toMatch(/submitted-matching|autumn|round=notice/)
+    expect(html).toContain('href="/app/matches/rounds/submitted-matching"')
+    expect(html).toContain('href="/app/matches/pair-result"')
+  })
+
+  it("starts with participation history closed even when there are no current records", async () => {
+    mocks.participation = [{
+      ...registration,
+      round: { ...registration.round, status: "closed", survey_end: "2020-02-01T00:00:00Z", activity_start: "2020-02-05", activity_end: "2020-02-05" },
+    }]
+
+    const html = await renderPage()
+    const participationSection = html.slice(html.indexOf('id="participation"'))
+    expect(participationSection).toContain("noCurrent")
+    expect(participationSection).toContain("<details")
+    expect(participationSection).not.toMatch(/<details[^>]*\sopen(?:=|\s|>)/)
+    expect(participationSection).toContain("秋季迎新派对")
+  })
+
+  it("keeps match results and participation visible if the open-round list cannot load", async () => {
+    mocks.roundsQuery.mockRejectedValue(new Error("open-round lookup failure"))
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const html = await renderPage()
+      expect(html).not.toContain('id="open-matching-title"')
+      expect(html).toContain('id="matching"')
+      expect(html).toContain('href="/app/matches/rounds/autumn"')
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it.each(["closed", "paused"] as const)("retains a %s unified review history entry for a manually added participant without a questionnaire signup", async (status) => {

@@ -3259,6 +3259,18 @@ export type Database = {
         Args: { p_session_id: string; p_reason: string; p_expected_publication_version: number }
         Returns: Json
       }
+      admin_set_published_match_captain: {
+        Args: {
+          p_session_id: string
+          p_result_id: string
+          p_expected_publication_version: number
+          p_expected_captain_version: number
+          p_captain_member_id: string | null
+          p_reason: string
+        }
+        Returns: Json
+      }
+      get_my_match_captain_results: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_matching_publications: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_approve_pending_application: {
         Args: { p_member_id: string; p_reason: string; p_expected_updated_at: string }

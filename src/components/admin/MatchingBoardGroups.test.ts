@@ -9,10 +9,10 @@ import { buildSavedMatchingReview } from "@/lib/matching/session-review"
 import { MatchingReviewDownloadError } from "./matching-review-download"
 import { TextDecoder, TextEncoder } from "node:util"
 
-const mocks = vi.hoisted(() => ({ group: vi.fn(), groupMove: vi.fn(), dissolve: vi.fn(), groupTime: vi.fn(), multi: vi.fn(), save: vi.fn(), load: vi.fn(), refresh: vi.fn(), publish: vi.fn(), recommend: vi.fn(), inspectSuggestion: vi.fn(), download: vi.fn(), csvPreview: vi.fn(), csvApply: vi.fn() }))
+const mocks = vi.hoisted(() => ({ group: vi.fn(), groupMove: vi.fn(), dissolve: vi.fn(), groupTime: vi.fn(), multi: vi.fn(), save: vi.fn(), load: vi.fn(), refresh: vi.fn(), publish: vi.fn(), captain: vi.fn(), recommend: vi.fn(), inspectSuggestion: vi.fn(), download: vi.fn(), csvPreview: vi.fn(), csvApply: vi.fn() }))
 vi.mock("./matching-review-download", async (original) => ({ ...await original<typeof import("./matching-review-download")>(), downloadMatchingReview: mocks.download }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }))
-vi.mock("@/app/admin/matching/[id]/board-actions", () => ({ recommendBoardSmallGroups: mocks.recommend, inspectBoardSmallGroupCandidates: mocks.inspectSuggestion, inspectBoardGroup: mocks.group, inspectBoardGroupMove: mocks.groupMove, inspectBoardGroupDissolve: mocks.dissolve, inspectBoardGroupTime: mocks.groupTime, inspectBoardPair: vi.fn(), inspectBoardMultiMove: mocks.multi, rematchBoard: vi.fn(), saveBoard: mocks.save, loadMatchingBoard: mocks.load, setBoardMemberLock: vi.fn(), previewBoardCsv: mocks.csvPreview, applyBoardCsv: mocks.csvApply }))
+vi.mock("@/app/admin/matching/[id]/board-actions", () => ({ recommendBoardSmallGroups: mocks.recommend, inspectBoardSmallGroupCandidates: mocks.inspectSuggestion, inspectBoardGroup: mocks.group, inspectBoardGroupMove: mocks.groupMove, inspectBoardGroupDissolve: mocks.dissolve, inspectBoardGroupTime: mocks.groupTime, inspectBoardPair: vi.fn(), inspectBoardMultiMove: mocks.multi, rematchBoard: vi.fn(), saveBoard: mocks.save, loadMatchingBoard: mocks.load, setBoardMemberLock: vi.fn(), setPublishedMatchCaptain: mocks.captain, previewBoardCsv: mocks.csvPreview, applyBoardCsv: mocks.csvApply }))
 vi.mock("@/app/admin/matching/[id]/actions", () => ({ confirmSession: mocks.publish, unpublishSession: vi.fn(), lockPair: vi.fn(), unlockPair: vi.fn() }))
 vi.mock("@/app/admin/matching/[id]/manual-actions", () => ({ recoverMatchingAdjustment: vi.fn() }))
 import { MatchingBoardView } from "./MatchingBoardView"
@@ -573,8 +573,35 @@ describe("saved publication review below the board", () => {
     expect(mocks.load).toHaveBeenCalledOnce()
     expect(mocks.save).not.toHaveBeenCalled()
   })
+  it.each([false, true])("saves a published captain separately and reloads concurrent changes (stale=%s)", async (stale) => {
+    useGroupedFixture([])
+    props.boardSnapshot!.captainVersions = { "new-group": 4 }
+    props.boardSnapshot!.savedReview!.groups[0].captainId = "B"
+    const fresh = structuredClone(props.boardSnapshot!)
+    fresh.revisionToken = "captain-update"
+    fresh.savedReview!.revisionToken = fresh.revisionToken
+    fresh.savedReview!.sessionStatus = "confirmed"
+    fresh.savedReview!.publicationVersion = 2
+    fresh.savedReview!.groups[0].captainId = stale ? "C" : "A"
+    fresh.captainVersions = { "new-group": 5 }
+    mocks.load.mockResolvedValue(fresh)
+    mocks.captain.mockResolvedValue(stale ? { error: "本组队长已被其他管理员更改。" } : { success: true })
+    await render({ session: { ...props.session, status: "confirmed" } })
+    if (stale) await setReason()
+    await click("多人 01的队长，示例B")
+    const radio = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((node) => node.parentElement?.textContent === name("A"))!
+    await act(async () => radio.click())
+    expect(mocks.captain).not.toHaveBeenCalled()
+    await click("保存本组队长")
+    expect(mocks.captain).toHaveBeenCalledWith({ sessionId: "grouping-session", resultId: "new-group", captainMemberId: "A", expectedCaptainVersion: 4, publicationVersion: 2, reason: stale ? "确认成员时间并调整分组" : "调整本组活动队长" })
+    expect(button("多人 01的队长，" + name(stale ? "C" : "A"))).toBeDefined()
+    expect(mocks.load).toHaveBeenCalledOnce()
+    expect(mocks.publish).not.toHaveBeenCalled()
+    expect(mocks.save).not.toHaveBeenCalled()
+  })
   it("passes both the reviewed content and saved revision into publication", async () => {
     useGroupedFixture([])
+    props.boardSnapshot!.captainVersions = {}
     await render(); await setReason(); await click("确认发布")
     expect(mocks.publish).toHaveBeenCalledWith("grouping-session", expect.any(String), 2,
       props.boardSnapshot!.savedReview!.publicationSignature, "revision-current")

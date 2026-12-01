@@ -1,3 +1,4 @@
+import { boardCaptainAssignments, captainMap, retainBoardCaptains } from "./board-captains"
 import { inspectManualAdjustment, type ManualAdjustmentInspection } from "./adjustment-engine"
 import type { BoardDraft, BoardDisplayRow, BoardSourceRow, BoardLayout, BoardMulti } from "./board-types"
 import { checkGroupConstraints, checkHardConstraints, checkSharedMemberConstraints } from "./constraints"
@@ -62,6 +63,7 @@ export function createBoardDraft(rows: BoardSourceRow[], cohortMemberIds: string
   const waitingMultiIds = grouped ? [...new Set(layout?.waitingMultiIds ?? [])].filter((id) => cohortMemberIds.includes(id) && !assigned.has(id) && !waiting.has(id)) : []
   const waitingMulti = new Set(waitingMultiIds)
   return {
+    ...(layout?.captains ? { captains: captainMap(layout.captains) } : {}),
     duos: active.filter((row) => !row.group_members?.length).map((row) => ({ key: row.id, resultId: row.id, memberIds: [row.member_a_id, row.member_b_id!], bestSlot: row.best_slot })),
     multi: grouped
       ? waitingMultiIds.length ? { key: "waiting-multi", memberIds: waitingMultiIds, bestSlot: layout?.multiPoolSlot ?? null } : null
@@ -106,6 +108,11 @@ export function assertBoardDraft(value: unknown): asserts value is BoardDraft {
       || draft.multiGroups?.some((item) => item.manuallyAdjusted && item.groupKind !== "small")
       || !ids(draft.waitingDuoIds) || !ids(draft.unmatchedIds) || !Array.isArray(draft.brokenPairs)
       || draft.brokenPairs.length > 5000 || !draft.brokenPairs.every((pair) => pair && typeof pair.key === "string" && ids(pair.memberIds) && pair.memberIds.length === 2)) fail("调整内容无效，请刷新后重试")
+  if (draft.captains !== undefined && (!draft.captains || typeof draft.captains !== "object" || Array.isArray(draft.captains)
+      || Object.values(draft.captains).some((id) => typeof id !== "string")
+      || Object.keys(draft.captains).length !== boardCaptainAssignments(draft).length)) {
+    fail("队长必须属于当前分组，请核对后重试")
+  }
   try { normalizeUnmatchedMessage(draft.unmatchedMessage) } catch (error) { fail(error instanceof Error ? error.message : "工作人员留言无效") }
   try { normalizeUnmatchedMemberMessages(draft.unmatchedMemberMessages) } catch (error) { fail(error instanceof Error ? error.message : "个人留言无效") }
 }
@@ -239,7 +246,7 @@ export function previewBoardPair(context: BoardContext, input: BoardDraft, membe
   const draft = structuredClone(input)
   memberIds.forEach((id) => removeAvailableMember(draft, id))
   draft.duos.push({ key: duoKey(memberIds), memberIds: [...memberIds], bestSlot: inspection.bestSlot })
-  const evaluated = evaluateBoard(context, draft)
+  const evaluated = evaluateBoard(context, retainBoardCaptains(draft))
   return { draft: evaluated.draft, rows: evaluated.rows, passed: true, reasons: [] }
 }
 
@@ -253,16 +260,16 @@ export function previewBoardMultiMove(context: BoardContext, input: BoardDraft, 
   if (draft.multiMode === "grouped") {
     if (candidates(context, [memberId])[0].gameTypePref === "双人") fail("选择了双人的成员不能加入多人池")
     draft.multi = { key: "waiting-multi", memberIds: nextIds, bestSlot: null }
-    return { ...evaluateBoard(context, draft), passed: true, reasons: [] }
+    return { ...evaluateBoard(context, retainBoardCaptains(draft)), passed: true, reasons: [] }
   }
   const inspection = inspectMulti(context, nextIds, draft.multi?.bestSlot ?? null, true)
   if (!inspection.passed) {
     draft.unmatchedIds.push(memberId)
-    const evaluated = evaluateBoard(context, draft)
+    const evaluated = evaluateBoard(context, retainBoardCaptains(draft))
     return { draft: evaluated.draft, rows: evaluated.rows, passed: false, reasons: inspection.reasons }
   }
   draft.multi = { ...(draft.multi ?? { key: `multi:${memberId}` }), memberIds: nextIds, bestSlot: inspection.bestSlot }
-  const evaluated = evaluateBoard(context, draft)
+  const evaluated = evaluateBoard(context, retainBoardCaptains(draft))
   return { draft: evaluated.draft, rows: evaluated.rows, passed: true, reasons: [] }
 }
 
@@ -310,7 +317,7 @@ export function previewBoardGroup(context: BoardContext, input: BoardDraft, memb
   memberIds.forEach((id) => removeAvailableMember(draft, id))
   draft.multiGroups = [...(draft.multiGroups ?? []), { key: nextGroupKey(draft, memberIds[0], slot), memberIds: [...memberIds], bestSlot: inspection.bestSlot,
     ...(groupKind ? { groupKind, ...(manuallyAdjusted ? { manuallyAdjusted: true as const } : {}) } : {}) }]
-  const evaluated = evaluateBoard(context, draft)
+  const evaluated = evaluateBoard(context, retainBoardCaptains(draft))
   return { draft: evaluated.draft, rows: evaluated.rows, passed: true, reasons: [] }
 }
 
@@ -327,7 +334,7 @@ export function previewBoardGroupMove(context: BoardContext, input: BoardDraft, 
   removeAvailableMember(draft, memberId)
   draft.multiGroups = draft.multiGroups!.map((group) => group.key === groupKey ? { ...group, memberIds: [...group.memberIds, memberId],
     ...(group.groupKind === "small" ? { manuallyAdjusted: true as const } : {}) } : group)
-  const evaluated = evaluateBoard(context, draft)
+  const evaluated = evaluateBoard(context, retainBoardCaptains(draft))
   return { draft: evaluated.draft, rows: evaluated.rows, passed: true, reasons: [] }
 }
 
@@ -338,7 +345,7 @@ export function previewBoardGroupDissolve(context: BoardContext, input: BoardDra
   const draft = structuredClone(input)
   draft.multiGroups = draft.multiGroups!.filter((group) => group.key !== groupKey)
   draft.multi = { key: "waiting-multi", memberIds: [...(draft.multi?.memberIds ?? []), ...target.memberIds], bestSlot: null }
-  return { ...evaluateBoard(context, draft), passed: true, reasons: [] }
+  return { ...evaluateBoard(context, retainBoardCaptains(draft)), passed: true, reasons: [] }
 }
 
 export function previewBoardGroupTime(context: BoardContext, input: BoardDraft, groupKey: string, slot: string) {
@@ -350,7 +357,7 @@ export function previewBoardGroupTime(context: BoardContext, input: BoardDraft, 
   const draft = structuredClone(input)
   draft.multiGroups = draft.multiGroups!.map((group) => group.key === groupKey ? { ...group, bestSlot: inspection.bestSlot,
     ...(group.groupKind === "small" ? { manuallyAdjusted: true as const } : {}) } : group)
-  return { ...evaluateBoard(context, draft), passed: true, reasons: [] }
+  return { ...evaluateBoard(context, retainBoardCaptains(draft)), passed: true, reasons: [] }
 }
 
 /** The automatic algorithm sees only the current unmatched pool; waiting-duo members stay outside. */
@@ -393,5 +400,5 @@ export function rematchBoardDraft(context: BoardContext, input: BoardDraft): Boa
       }
     }
   }
-  return evaluateBoard(context, draft)
+  return evaluateBoard(context, retainBoardCaptains(draft))
 }

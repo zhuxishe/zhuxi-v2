@@ -18,7 +18,13 @@ export interface BoardMulti {
   /** An administrator explicitly changed or created this small group. */
   manuallyAdjusted?: true
 }
+export interface BoardCaptainAssignment {
+  memberIds: string[]
+  captainId: string
+}
+
 export interface BoardDraft {
+  captains?: Record<string, string>
   duos: BoardDuo[]
   multi: BoardMulti | null
   /** Absent on legacy boards; grouped pools contain only people awaiting a formal group. */
@@ -34,6 +40,7 @@ export interface BoardDraft {
   unmatchedMemberMessages?: Record<string, string | null>
 }
 export interface BoardLayout {
+  captains?: BoardCaptainAssignment[]
   waitingDuoIds: string[]
   brokenPairs: BoardDraft["brokenPairs"]
   multiMode?: "grouped"
@@ -71,6 +78,7 @@ export interface BoardOperationSummary { id: string; created_at: string; member_
 export interface BoardMemberLockOperationSummary { id: string; created_at: string; locked: boolean }
 export interface BoardMemberLockRequest { sessionId: string; memberId: string; locked: boolean; expectedRevision: string; operationId: string }
 export interface BoardSnapshot {
+  captainVersions?: Record<string, number>
   /** Safe read-only summary of the same saved capture, never the local editing draft. */
   savedReview?: import("./session-review-types").SavedMatchingReview | null
   draft: BoardDraft

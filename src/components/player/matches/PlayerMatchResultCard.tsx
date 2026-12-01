@@ -10,9 +10,10 @@ interface Props {
   dateFmt: string
   labels: ComponentProps<typeof MatchCard>["labels"]
   variant?: "current" | "history"
+  isCaptain?: boolean
 }
 
-export function PlayerMatchResultCard({ match, memberId, nameMap, reviewedIds, dateFmt, labels, variant }: Props) {
+export function PlayerMatchResultCard({ match, memberId, nameMap, reviewedIds, dateFmt, labels, variant, isCaptain }: Props) {
   const session = unwrap(match.session)
   const groupMembers = match.group_members as string[] | null
   const isGroup = Array.isArray(groupMembers) && groupMembers.length > 0
@@ -33,6 +34,7 @@ export function PlayerMatchResultCard({ match, memberId, nameMap, reviewedIds, d
     isGroup={isGroup}
     groupMemberNames={memberNames}
     variant={variant}
+    isCaptain={isCaptain}
     labels={labels}
   />
 }

@@ -37,15 +37,15 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   document.body.innerHTML = '<div id="root"></div>'
   root = createRoot(document.getElementById("root")!)
-  props = { review: fixture(), blocked: false, loading: false, onRefresh: vi.fn() }
+  props = { review: fixture(), captainsEnabled: true, blocked: false, loading: false, onRefresh: vi.fn() }
 })
 afterEach(async () => { await act(async () => root.unmount()); vi.restoreAllMocks() })
 
 describe("saved publication review table", () => {
-  it("shows each saved duo or multiplayer group exactly once in a compact four-column table", async () => {
+  it("shows each saved duo or multiplayer group exactly once in a compact five-column table", async () => {
     await render()
     expect(resultRows().map((row) => row.dataset.reviewResult)).toEqual(["duo-1", "multi-1", "multi-2"])
-    expect(document.querySelectorAll("thead th")).toHaveLength(4)
+    expect(document.querySelectorAll("thead th")).toHaveLength(5)
     expect(resultRows()[0].textContent).toContain("示例A ＆ 示例B")
     expect(resultRows()[1].textContent).toContain("示例C、示例D、示例E、示例F、示例G")
     expect(text()).toContain("已保存 · 尚未发布")
@@ -57,8 +57,8 @@ describe("saved publication review table", () => {
   it("excludes recommended time from alternatives and expands only the selected group's other times", async () => {
     await render()
     const row = resultRows()[0]
-    expect(row.querySelectorAll("td")[1].textContent).toBe("2026-11-04 下午")
-    expect(row.querySelectorAll("td")[2].textContent).not.toContain("2026-11-04 下午")
+    expect(row.querySelectorAll("td")[2].textContent).toBe("2026-11-04 下午")
+    expect(row.querySelectorAll("td")[3].textContent).not.toContain("2026-11-04 下午")
     expect(row.textContent).toContain("另有 2 个，展开")
     expect(row.textContent).not.toContain("2026-11-06 晚上")
     await click("展开双人 01的其他共同时间")
@@ -68,6 +68,42 @@ describe("saved publication review table", () => {
     expect(button("收起双人 01的其他共同时间").getAttribute("aria-expanded")).toBe("true")
     await click("收起双人 01的其他共同时间")
     expect(row.textContent).not.toContain("2026-11-07 上午")
+  })
+
+  it("counts optional captain assignments and combines the unassigned filter with group type", async () => {
+    const review = fixture()
+    review.groups[1].captainId = "C"
+    await render({ review })
+    expect(text()).toContain("队长已指定 1/3 组")
+    const filter = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((node) => node.parentElement?.textContent?.includes("仅看未指定"))!
+    await act(async () => filter.click())
+    await click("多人")
+    expect(resultRows().map((row) => row.dataset.reviewResult)).toEqual(["multi-2"])
+    expect(resultRows()[0].querySelectorAll("td")[1].textContent).toBe("未指定")
+  })
+
+  it("clears a published captain with a default reason and validates a manually entered reason", async () => {
+    const review = fixture()
+    review.sessionStatus = "confirmed"
+    review.publicationVersion = 1
+    review.groups[0].captainId = "A"
+    const onSavePublishedCaptain = vi.fn()
+    await render({ review, onSavePublishedCaptain })
+    await click("双人 01的队长，示例A")
+    const clear = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((input) => input.parentElement?.textContent === "不指定队长")!
+    await act(async () => clear.click())
+    const reason = document.querySelector<HTMLInputElement>('input[placeholder="填写时为 4–500 个字符"]')!
+    const setReason = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, value)
+        reason.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    await setReason("太短")
+    expect(button("保存本组队长").disabled).toBe(true)
+    await setReason("")
+    await click("保存本组队长")
+    expect(onSavePublishedCaptain).toHaveBeenCalledWith(review.groups[0], null, "清除本组活动队长")
   })
 
   it("filters by group type without renumbering groups", async () => {

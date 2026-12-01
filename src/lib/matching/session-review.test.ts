@@ -22,6 +22,19 @@ function fixture(): SavedReviewCapture {
 const sources = (data: SavedReviewCapture) => (data.capture as { source: { submissions: Array<Record<string, any>> } }).source.submissions
 
 describe("saved publication review projection", () => {
+  it("shows optional captains by team and binds a replacement to the reviewed version", () => {
+    const data = fixture()
+    const original = buildSavedMatchingReview("session", data, true)
+    data.layout!.captains = [{ memberIds: ["2", "1"], captainId: "2" }]
+    const chosen = buildSavedMatchingReview("session", data, false)
+    expect(chosen.groups.map((g) => g.captainId)).toEqual(["2", undefined])
+    expect(chosen.issues).toEqual(original.issues)
+    expect(chosen.publicationSignature).not.toBe(original.publicationSignature)
+    data.layout!.captains[0].captainId = "1"
+    expect(buildSavedMatchingReview("session", data, true).publicationSignature).not.toBe(chosen.publicationSignature)
+    data.layout!.captains = []
+    expect(buildSavedMatchingReview("session", data, true).publicationSignature).toBe(original.publicationSignature)
+  })
   it("uses saved assignments, labels every group, and separates waiting from unmatched people", () => {
     const review = buildSavedMatchingReview("session", fixture(), true)
     expect(review.groups.map((group) => [group.label, group.members.length])).toEqual([["双人 01", 2], ["多人 01", 4]])

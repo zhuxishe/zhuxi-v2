@@ -10,6 +10,7 @@ interface Props {
   memberId: string
   nameMap: Map<string, string>
   reviewedIds: Set<string>
+  captainVersions: ReadonlyMap<string, number>
   dateFmt: string
   labels: ComponentProps<typeof PlayerMatchResultCard>["labels"]
   copy: { title: string; description: string; empty: string; historyTitle: string }
@@ -17,7 +18,7 @@ interface Props {
   publicationLabels: Parameters<typeof MatchingPublicationStatus>[0]["labels"]
 }
 
-export function PlayerMatchesSection({ matches, history, copy, publications, publicationLabels, ...cardProps }: Props) {
+export function PlayerMatchesSection({ matches, history, copy, publications, publicationLabels, captainVersions, ...cardProps }: Props) {
   const hasResults = matches.length > 0 || history.length > 0
   return <section id="matching" className="scroll-mt-24 space-y-3" aria-labelledby="player-matches-title">
     <div className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-4">
@@ -28,7 +29,7 @@ export function PlayerMatchesSection({ matches, history, copy, publications, pub
       </div>
     </div>
     <MatchingPublicationStatus publications={publications} labels={publicationLabels} />
-    {matches.map((match) => <PlayerMatchResultCard key={String(match.id)} match={match} {...cardProps} />)}
+    {matches.map((match) => <PlayerMatchResultCard key={String(match.id)} match={match} isCaptain={match.status === "confirmed" && typeof match.publication_version === "number" && captainVersions.get(String(match.id)) === match.publication_version} {...cardProps} />)}
     {history.length > 0 && <details className="group rounded-2xl border border-border bg-card/40">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3 text-xs font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
         <span className="flex-1">{copy.historyTitle}</span>

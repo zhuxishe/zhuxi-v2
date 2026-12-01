@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { MessageSquare, CheckCircle } from "lucide-react"
-import { useLocale } from "next-intl"
+import { MessageSquare, CheckCircle, Flag } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
 import { TagBadge } from "@/components/shared/TagBadge"
 import { localizeTag } from "@/lib/constants/tags-i18n"
 
@@ -41,11 +41,13 @@ interface MatchCardProps {
   isGroup?: boolean
   groupMemberNames?: string[]
   variant?: "current" | "history"
+  isCaptain?: boolean
   labels: Labels
 }
 
-export function MatchCard({ matchId, partner, sessionName, date, reviewed, cancellationStatus, isGroup, groupMemberNames, variant, labels }: MatchCardProps) {
+export function MatchCard({ matchId, partner, sessionName, date, reviewed, cancellationStatus, isGroup, groupMemberNames, variant, isCaptain, labels }: MatchCardProps) {
   const locale = useLocale()
+  const t = useTranslations("playerMatches")
   const allTags = buildTagList(partner, labels, locale)
   const isHistory = variant === "history"
 
@@ -55,6 +57,11 @@ export function MatchCard({ matchId, partner, sessionName, date, reviewed, cance
       className={`block rounded-xl bg-card p-4 shadow-soft transition-shadow ${isHistory ? "opacity-60 cursor-default" : "hover:shadow-md"}`}
       onClick={isHistory ? (e) => e.preventDefault() : undefined}
     >
+      {isCaptain && !isHistory && (
+        <span className="mb-2.5 inline-flex items-center gap-[5px] rounded-full bg-bamboo-muted px-[9px] py-[3px] text-xs leading-[17px] font-semibold text-accent-foreground">
+          <Flag size={13} strokeWidth={1.8} aria-hidden="true" />{t("captainBadge")}
+        </span>
+      )}
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-semibold">

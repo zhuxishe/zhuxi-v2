@@ -1,6 +1,7 @@
 import { getTodayInTokyo } from "@/lib/member-master/birth-date"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchMatchDetail } from "@/lib/queries/matching"
+import { fetchMyMatchCaptainVersions } from "@/lib/queries/matching-publications"
 import { fetchReviewedMatchIds } from "@/lib/queries/reviews"
 import { fetchGroupMemberNames } from "@/lib/queries/group-members"
 import { getTranslations, getLocale } from "next-intl/server"
@@ -19,9 +20,10 @@ export default async function MatchDetailPage({ params }: { params: Params }) {
   const player = await requirePlayer()
   const t = await getTranslations("playerMatches")
   const locale = await getLocale()
-  const [match, reviewedIds] = await Promise.all([
+  const [match, reviewedIds, captainVersions] = await Promise.all([
     fetchMatchDetail(id, player.memberId),
     fetchReviewedMatchIds(player.memberId),
+    fetchMyMatchCaptainVersions(),
   ])
 
   if (!match) notFound()
@@ -83,6 +85,7 @@ export default async function MatchDetailPage({ params }: { params: Params }) {
 
       <MatchDetailCard
         partner={partner}
+        isCaptain={match.status === "confirmed" && match.publication_version > 0 && captainVersions.get(match.id) === match.publication_version}
         sessionName={publishedMatchTitle(session)}
         recommendedTime={formatPublishedMatchSlot(match.best_slot, locale) ?? t("timePending")}
         today={getTodayInTokyo()}

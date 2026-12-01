@@ -13,13 +13,13 @@ import { PlayerMatchesSection } from "@/components/player/matches/PlayerMatchesS
 import { PlayerOpenMatchingRound } from "@/components/player/matches/PlayerOpenMatchingRound"
 import { PlayerParticipationRecords } from "@/components/player/profile/PlayerParticipationRecords"
 import { fetchMyActivityReviewRounds } from "@/lib/activity-reviews/queries"
-import { fetchMyMatchingPublications } from "@/lib/queries/matching-publications"
+import { fetchMyMatchCaptainVersions, fetchMyMatchingPublications } from "@/lib/queries/matching-publications"
 
 export default async function PlayerMatchesPage() {
   const player = await requirePlayer()
   const now = new Date()
   const initialNow = now.toISOString()
-  const [t, locale, matches, history, reviewedIds, participation, reviewRounds, publications, rounds] = await Promise.all([
+  const [t, locale, matches, history, reviewedIds, participation, reviewRounds, publications, captainVersions, rounds] = await Promise.all([
     getTranslations("playerMatches"),
     getLocale(),
     fetchPlayerMatches(player.memberId),
@@ -28,6 +28,7 @@ export default async function PlayerMatchesPage() {
     fetchPlayerParticipationRecords(player.memberId),
     fetchMyActivityReviewRounds(),
     fetchMyMatchingPublications(),
+    fetchMyMatchCaptainVersions(),
     fetchPlayerRounds(now).catch((error) => {
       unstable_rethrow(error)
       console.error("[PlayerMatchesPage] open matching rounds", error)
@@ -78,6 +79,7 @@ export default async function PlayerMatchesPage() {
     )}
     <PlayerMatchesSection
       matches={matches} history={history} memberId={player.memberId}
+      captainVersions={captainVersions}
       nameMap={new Map(groupNames.map((member) => [member.id, member.name]))}
       reviewedIds={reviewedIds} dateFmt={locale === "ja" ? "ja-JP" : "zh-CN"} labels={labels}
       copy={{ title: t("matchingTitle"), description: t("matchingDescription"), empty: t("matchingEmpty"), historyTitle: t("historyTitle") }}

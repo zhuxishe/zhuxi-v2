@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import { getBoardGroupTimeCandidates } from "@/lib/matching/board-group-time-options"
+import { captainGroupKey, retainBoardCaptains } from "@/lib/matching/board-captains"
+import { MatchingCaptainSelector } from "./MatchingCaptainSelector"
+import type { MatchingReviewGroup } from "@/lib/matching/session-review-types"
 import { MatchingBoardGroups } from "./MatchingBoardGroups"
 import { MatchingPublicationReview } from "./MatchingPublicationReview"
 import { downloadMatchingReview, MatchingReviewDownloadError } from "./matching-review-download"
@@ -19,7 +22,7 @@ import { availableSmallGroups, moveSmallGroupCandidate } from "./matching-small-
 import { getBoardTimeOptions } from "@/lib/matching/board-time-options"
 import { cn } from "@/lib/utils"
 import { adminAuditReasonIsValid } from "@/lib/member-master/audit-reason"
-import { loadMatchingBoard, inspectBoardPair, inspectBoardMultiMove, inspectBoardGroup, inspectBoardGroupMove, inspectBoardGroupDissolve, inspectBoardGroupTime, inspectBoardSmallGroupCandidates, rematchBoard, saveBoard, setBoardMemberLock } from "@/app/admin/matching/[id]/board-actions"
+import { loadMatchingBoard, inspectBoardPair, inspectBoardMultiMove, inspectBoardGroup, inspectBoardGroupMove, inspectBoardGroupDissolve, inspectBoardGroupTime, inspectBoardSmallGroupCandidates, rematchBoard, saveBoard, setBoardMemberLock, setPublishedMatchCaptain } from "@/app/admin/matching/[id]/board-actions"
 import { confirmSession, unpublishSession, lockPair, unlockPair } from "@/app/admin/matching/[id]/actions"
 import { recoverMatchingAdjustment } from "@/app/admin/matching/[id]/manual-actions"
 import type { BoardActionResult, BoardDraft, BoardDisplayRow, BoardSnapshot, BoardMemberLockRequest, BoardMulti, BoardSmallGroupRecommendation } from "@/lib/matching/board-types"
@@ -197,7 +200,8 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
     const row = duoOf(id) ?? groupOf(id) ?? (draft.multi?.memberIds.includes(id) ? draft.multi : null)
     return !!row?.resultId && snapshot.lockedResultIds.includes(row.resultId)
   }
-  const apply = (next: BoardDraft, rows = version.rows) => {
+  const apply = (proposed: BoardDraft, rows = version.rows) => {
+    const next = retainBoardCaptains(proposed)
     if (JSON.stringify(next) === JSON.stringify(draft)) return
     saved.current = false
     setHistory((old) => [...old, version].slice(-100))
@@ -617,6 +621,50 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
     setVersion({ draft: snapshot.draft, rows: snapshot.rows }); setHistory([]); setSelected([]); setOpenedId(null); setError("")
     saved.current = false; dirtyRef.current = false
   }
+  const captainsEnabled = snapshot.captainVersions !== undefined
+  const renderDraftCaptain = (memberIds: string[]) => {
+    if (!captainsEnabled) return null
+    const key = captainGroupKey(memberIds)
+    const value = draft.captains?.[key] ?? null
+    if (!mutable) return value ? <p className="mt-2 text-xs text-muted-foreground">队长：{name(value)}</p> : null
+    return <div className="mt-2"><MatchingCaptainSelector members={memberIds.map((id) => ({ id, name: name(id) }))} value={value}
+      label={name(memberIds[0]) + "所在组"} disabled={!editable}
+      onChange={(captain) => {
+        const captains = { ...draft.captains }
+        if (captain) captains[key] = captain
+        else delete captains[key]
+        const next: BoardDraft = { ...draft, captains }
+        if (!Object.keys(captains).length && !snapshot.draft.captains) delete next.captains
+        apply(next)
+      }} /></div>
+  }
+  const canEditPublishedCaptain = captainsEnabled && !readOnly && sessionStatus === "confirmed" && reviewReady && !reviewBlocked && !!savedReview.publicationVersion
+  const savePublishedCaptain = (group: MatchingReviewGroup, captainMemberId: string | null, captainReason: string) => {
+    if (!canEditPublishedCaptain || !savedReview.publicationVersion || !adminAuditReasonIsValid(captainReason)) return
+    const input = { sessionId: session.id, resultId: group.resultId, publicationVersion: savedReview.publicationVersion,
+      expectedCaptainVersion: snapshot.captainVersions?.[group.resultId] ?? 0, captainMemberId, reason: captainReason }
+    void run(async () => {
+      let problem: string | undefined
+      try {
+        const response = await setPublishedMatchCaptain(input)
+        if (!response.success) problem = response.error || "未能确认队长更新。"
+      } catch {
+        problem = "未能确认队长更新，请核对本组当前的队长。"
+      }
+      try {
+        const fresh = await loadMatchingBoard(session.id)
+        setSnapshot(fresh)
+        setVersion({ draft: fresh.draft, rows: fresh.rows })
+        setHistory([]); setSelected([]); setOpenedId(null)
+        if (problem) setError(problem)
+        else setNotice(group.label + "的队长已更新。")
+      } catch {
+        setReloadNeeded(true)
+        setError((problem || "队长更改已保存。") + " 请重新读取最新方案后再操作。")
+      }
+      router.refresh()
+    })
+  }
   const previewRow = pairPreview?.response.rows?.find((row) => row.member_b_id && pairPreview.ids.includes(row.member_a_id) && pairPreview.ids.includes(row.member_b_id))
 
   return <div className="space-y-5 p-4 lg:p-6" data-testid="matching-three-pools">
@@ -630,7 +678,7 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
         {dirty && <span className="text-xs font-medium text-amber-700">尚未保存</span>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="ghost" onClick={() => document.getElementById("publication-review")?.scrollIntoView({ behavior: "smooth", block: "start" })}>查看发布前结果</Button>
+        <Button size="sm" variant="ghost" onClick={() => document.getElementById("publication-review")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{canEditPublishedCaptain ? "查看结果与队长" : "查看发布前结果"}</Button>
         {canViewRawSubmissions && <Button size="sm" variant="outline" disabled={!reviewReady || reviewBlocked || busy} title={reviewBlocked ? "请先保存调整，再核对下方结果并导出" : "导出下方确认表对应的已保存结果"} onClick={exportReviewed}><Download className="size-3.5" />导出 Excel</Button>}
         {canViewRawSubmissions && !readOnly && sessionStatus === "draft" && <MatchingBoardCsvAdjustment sessionId={session.id} revisionToken={snapshot.revisionToken} publicationSignature={savedReview?.publicationSignature ?? ""}
           boardFingerprint={JSON.stringify(draft)} disabled={!editable || !reviewReady || reviewBlocked || invalidMessage || !session.results_ready}
@@ -671,7 +719,8 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
       {pool("duo", "双人本池子", `${draft.duos.length} 对已配对 · ${draft.waitingDuoIds.length} 人待配对`, <Users className="size-4 text-primary" />, "灰线表示原配对已解除；独立姓名等待新搭档。",
         <>
           {duoEntries.filter(({ row }) => visible(row.memberIds)).map(({ kind, row }) => kind === "paired"
-            ? <div key={row.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/15 bg-primary/[0.035] p-3" data-duo-key={row.key}>{chip(row.memberIds[0], row.memberIds, row.key)}<button type="button" aria-label={`解除 ${name(row.memberIds[0])}与${name(row.memberIds[1])}的配对`} title={connectionLocked(row.memberIds) ? "请先解除整对锁定，或解锁其中一人" : "点击解除配对"} disabled={!editable || connectionLocked(row.memberIds)} onClick={() => split(row.memberIds[0])} className="min-h-9 min-w-9 rounded-md font-serif text-lg text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"><span aria-label="已配对">&amp;</span></button>{chip(row.memberIds[1], row.memberIds, row.key)}</div>
+            ? <div key={row.key} className="rounded-xl border border-primary/15 bg-primary/[0.035] p-3" data-duo-key={row.key}><div className="flex flex-wrap items-center gap-2">{chip(row.memberIds[0], row.memberIds, row.key)}<button type="button" aria-label={`解除 ${name(row.memberIds[0])}与${name(row.memberIds[1])}的配对`} title={connectionLocked(row.memberIds) ? "请先解除整对锁定，或解锁其中一人" : "点击解除配对"} disabled={!editable || connectionLocked(row.memberIds)} onClick={() => split(row.memberIds[0])} className="min-h-9 min-w-9 rounded-md font-serif text-lg text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"><span aria-label="已配对">&amp;</span></button>{chip(row.memberIds[1], row.memberIds, row.key)}</div>
+              {renderDraftCaptain(row.memberIds)}</div>
             : <div key={row.key} className="rounded-xl border border-dashed bg-muted/25 p-3" data-broken-pair={row.key}><div className="flex flex-wrap items-center gap-2">{chip(row.memberIds[0], row.memberIds, row.key)}<button type="button" aria-label={`恢复 ${name(row.memberIds[0])}与${name(row.memberIds[1])}的配对`} title="点击检查兼容性并恢复配对" disabled={!editable} onClick={() => restoreConnection(row.memberIds, row.key)} className="min-h-9 min-w-9 rounded-md font-serif text-lg text-muted-foreground/50 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"><span aria-label="配对已解除">&amp;</span></button>{chip(row.memberIds[1], row.memberIds, row.key)}</div><p className="mt-2 text-xs text-muted-foreground">已解除 · 点击 & 恢复</p></div>)}
           <div className="flex flex-wrap gap-3">{draft.waitingDuoIds.filter((id) => !brokenIds.has(id) && visible([id])).map((id) => chip(id))}</div>
           {!draft.duos.length && !draft.waitingDuoIds.length && <p className="py-8 text-center text-sm text-muted-foreground">暂无双人配对<br /><span className="text-xs">将姓名拖到这里等待搭档</span></p>}
@@ -688,9 +737,10 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
             {canViewRawSubmissions && (multiTimes.complete ? <><div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto" aria-label="全部共同时间段">{multiTimes.orderedSlots.map((option) => <span key={option.slot} className={cn("rounded-md border px-2 py-1", option.current ? "border-primary/25 bg-primary/10 text-primary" : "bg-background")}><span className="mr-1 font-medium">{option.position <= 3 ? `推荐 ${option.position}` : "共同时间"}</span>{formatSlot(option.slot)}{option.current && "（当前）"}</span>)}</div><p>共 {multiTimes.commonSlots.length} 个全员共同时间。当前安排优先，其余按日期及时段排列；推荐顺序不代表匹配评分。</p>{!multiTimes.currentValid && draft.multi.bestSlot && <p className="text-amber-700">原安排已不在当前全员共同时间中，请核对后调整。</p>}</> : <p>部分成员缺少可用时间，暂不能确认完整共同时间列表。</p>)}
           </div>}
           <div data-board-scroll className="flex max-h-56 min-h-20 flex-wrap content-start gap-2 overflow-y-auto">{draft.multi?.memberIds.filter((id) => visible([id])).map((id) => chip(id))}{!draft.multi && <p className="py-4 text-sm text-muted-foreground">暂无待分组人员，可从其他池子移入。</p>}</div>
+          {!grouped && draft.multi && draft.multi.memberIds.length >= 3 && draft.multi.bestSlot && renderDraftCaptain(draft.multi.memberIds)}
           {!grouped && draft.multi && <details className="rounded-lg border bg-muted/10"><summary className="cursor-pointer px-3 py-2 text-xs">多人池评分{multiScore ? ` · ${multiScore.total_score.toFixed(1)}` : " · 保存时重新核验"}</summary><div className="border-t p-3">{multiScore ? <><p className="mb-2 text-sm">整池两两平均：{multiScore.total_score.toFixed(1)}</p>{canViewRawSubmissions && multiScore.score_breakdown != null && <ScoreBreakdownChart breakdown={multiScore.score_breakdown} />}</> : <p className="text-xs text-muted-foreground">保存时重新核验并计算。</p>}</div></details>}
         </div>
-        <MatchingBoardSmallGroups groups={(draft.multiGroups ?? []).filter((group) => group.groupKind === "small")} recommendations={smallSuggestions} prefs={currentPrefs}
+        <MatchingBoardSmallGroups renderCaptain={renderDraftCaptain} groups={(draft.multiGroups ?? []).filter((group) => group.groupKind === "small")} recommendations={smallSuggestions} prefs={currentPrefs}
           canViewTimes={canViewRawSubmissions} canRecommend={canRecommend} editable={editable} poolLocked={multiLocked} loading={small.loading} loaded={small.loaded}
           recommendationError={small.error} waitingCount={draft.multi?.memberIds.length ?? 0} over={over} visible={visible} name={name}
           chip={(id, instance, candidate) => chip(id, undefined, undefined, instance, candidate)} onRefresh={() => { if (editable && !multiLocked && !small.loading) void small.refresh() }}
@@ -698,7 +748,7 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
           lockDisabled={!editable || dirty} onLock={(group, isLocked) => { if (group.resultId) setResultLock(group.resultId, isLocked, "多人小组") }}
           isGroupSaved={isGroupSaved} onCreate={mutable && canViewRawSubmissions ? () => openManualGroup("small") : undefined}
           onDissolve={dissolveGroup} onTimeChange={changeGroupTime} onSuggestionTimeChange={changeSuggestionTime} />
-        <MatchingBoardGroups groups={(draft.multiGroups ?? []).filter((group) => group.groupKind !== "small")} candidates={groupTimes} canViewTimes={canViewRawSubmissions} editable={editable} poolLocked={multiLocked} over={over} excluded={excludedCandidates} visible={visible} name={name}
+        <MatchingBoardGroups renderCaptain={renderDraftCaptain} groups={(draft.multiGroups ?? []).filter((group) => group.groupKind !== "small")} candidates={groupTimes} canViewTimes={canViewRawSubmissions} editable={editable} poolLocked={multiLocked} over={over} excluded={excludedCandidates} visible={visible} name={name}
           chip={(id, instance, candidate) => chip(id, undefined, undefined, instance, candidate)} onToggle={toggleCandidate} onConfirm={createGroup}
           locked={(group) => !!group.resultId && snapshot.lockedResultIds.includes(group.resultId)} lockDisabled={!editable || dirty}
           onLock={(group, isLocked) => { if (group.resultId) setResultLock(group.resultId, isLocked, "多人小组") }} prefs={currentPrefs}
@@ -723,6 +773,7 @@ export function MatchingBoardView(props: MatchSessionViewProps) {
     <MatchingPublicationReview review={savedReview} blocked={reviewBlocked} loading={busy} refreshDisabled={dirty || pendingOperation}
       blockedReason={pendingOperation ? "保存或锁定结果尚待确认，请先核对原操作结果。" : dirty ? "上方存在未保存调整，请先保存，再核对最终结果。" : reloadNeeded ? "方案或报名资料可能已变化，请重新读取后再核对。" : undefined}
       error={!reviewReady && !reviewBlocked ? "暂时无法读取完整的已保存结果，请重新读取后再导出或发布。" : undefined}
+      captainsEnabled={captainsEnabled} onSavePublishedCaptain={canEditPublishedCaptain ? savePublishedCaptain : undefined} initialCaptainReason={reason}
       onRefresh={refreshReview} />
     {canViewRawSubmissions && <div className="flex justify-end"><Button size="sm" variant="outline" disabled={!reviewReady || reviewBlocked || busy} onClick={exportReviewed}><Download className="size-3.5" />导出已核对结果</Button></div>}
     <div className="space-y-3">

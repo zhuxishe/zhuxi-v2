@@ -42,6 +42,23 @@ function setup(input = engine(), rows: BoardSourceRow[] = []) {
 beforeEach(() => { vi.resetAllMocks(); mocks.admin.mockResolvedValue({ id: actorId, role: "super_admin" }) })
 
 describe("board service authorization, capture and save boundary", () => {
+  it("writes team-scoped captains and explicit removal inside the board save", async () => {
+    const f = setup()
+    const capture = await f.read()
+    f.read.mockResolvedValue({ ...capture, data: { ...capture.data, captain_versions: {} } })
+    const pair = [id(1), id(2)] as [string, string]
+    f.request.draft.duos = [{ key: "pair", memberIds: pair, bestSlot: null }]
+    f.request.draft.unmatchedIds = [id(3), id(4)]
+    f.request.draft.captains = { [pair.join(",")]: id(1) }
+    expect(await saveMatchingBoard(f.request)).toMatchObject({ success: true })
+    expect(f.save.mock.calls[0][0].p_layout.captains).toEqual([{ memberIds: pair, captainId: id(1) }])
+    f.request.draft.captains = {}
+    expect(await saveMatchingBoard(f.request)).toMatchObject({ success: true })
+    expect(f.save.mock.calls[1][0].p_layout.captains).toEqual([])
+    f.request.draft.captains = { [pair.join(",")]: id(4) }
+    expect(await saveMatchingBoard(f.request)).toHaveProperty("error")
+    expect(f.save).toHaveBeenCalledTimes(2)
+  })
   it("saves normalized personal copy and explicit suppression with the same board transaction", async () => {
     const f = setup()
     f.request.draft.unmatchedMemberMessages = { [id(1)]: "  只给第一位的说明\n谢谢参与。  ", [id(2)]: null, [id(3)]: " \n " }

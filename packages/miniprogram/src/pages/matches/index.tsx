@@ -3,6 +3,7 @@ import { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import { supabaseQuery, getUserIdFromToken } from '../../lib/supabase'
 import { requireAuth } from '../../lib/auth'
+import { getMyMatchCaptainVersions } from '../../lib/match-captain'
 import MatchCard from './MatchCard'
 import { buildMiniMatchList, type MiniMatchListItem, type MiniMatchResult } from './match-list'
 import './index.scss'
@@ -31,16 +32,19 @@ export default function Matches() {
       if (!members?.length) throw new Error('未找到会员记录')
       const memberId = members[0].id
 
-      const allMatches = await supabaseQuery<MiniMatchResult[]>('match_results', {
-        select: 'id,best_slot,rank,created_at,status,member_a_id,member_b_id,group_members',
-        or: `member_a_id.eq.${memberId},member_b_id.eq.${memberId},group_members.cs.{${memberId}}`,
-        order: 'created_at.desc',
-      })
+      const [allMatches, captainVersions] = await Promise.all([
+        supabaseQuery<MiniMatchResult[]>('match_results', {
+          select: 'id,best_slot,rank,created_at,status,publication_version,member_a_id,member_b_id,group_members',
+          or: `(member_a_id.eq.${memberId},member_b_id.eq.${memberId},group_members.cs.{${memberId}})`,
+          order: 'created_at.desc',
+        }),
+        getMyMatchCaptainVersions(),
+      ])
 
       const partnerIds = new Set<string>()
       for (const match of allMatches || []) {
         if (match.member_a_id !== memberId) partnerIds.add(match.member_a_id)
-        if (match.member_b_id !== memberId) partnerIds.add(match.member_b_id)
+        if (match.member_b_id && match.member_b_id !== memberId) partnerIds.add(match.member_b_id)
         for (const groupMemberId of match.group_members || []) {
           if (groupMemberId !== memberId) partnerIds.add(groupMemberId)
         }
@@ -78,7 +82,7 @@ export default function Matches() {
         reviews?.forEach(r => reviewedSet.add(r.match_result_id))
       }
 
-      setMatches(buildMiniMatchList(memberId, allMatches, nameMap, reviewedSet))
+      setMatches(buildMiniMatchList(memberId, allMatches, nameMap, reviewedSet, captainVersions))
     } catch (err: any) {
       console.error('加载匹配失败:', err)
       setError(err.message || '加载失败')

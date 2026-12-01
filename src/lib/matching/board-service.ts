@@ -1,3 +1,4 @@
+import { boardCaptainAssignments } from "./board-captains"
 import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth/admin"
@@ -15,6 +16,7 @@ type RpcError = { code?: string; message: string }
 type RpcClient = { rpc<T>(name: string, args: Record<string, unknown>): PromiseLike<{ data: T | null; error: RpcError | null }> }
 interface Capture {
   base_revision: string
+  captain_versions?: Record<string, number>
   capture: unknown
   results: BoardSourceRow[]
   layout: BoardLayout | null
@@ -32,6 +34,7 @@ interface Receipt { session_id: string; operation_id: string; request_hash: stri
 function errorMessage(error: unknown) {
   if (error instanceof BoardValidationError) return error.message
   const message = typeof error === "object" && error && "message" in error ? String(error.message) : ""
+  if (message === "MATCH_BOARD_CAPTAIN_INVALID") return "队长必须属于当前组。请重新选择，或清除这组的队长后再保存。"
   if (message === "SMALL_GROUP_TOO_MANY") return "一次最多为500名待分组成员生成建议，请先按时间分批确认部分小组后重试。"
   if (message === "SMALL_GROUP_TIME_INVALID") return "部分待分组成员的可用时间不完整，请先核对资料后重新推荐。"
   if (/^MATCH_BOARD_SMALL_GROUP_REQUIRED(?::|$)/.test(message)) return "此方案已包含4–6人分组，当前页面版本或分组类型已变化，请刷新后继续调整。"
@@ -117,7 +120,7 @@ export async function fetchMatchingBoard(sessionId: string): Promise<BoardSnapsh
   let savedReview: BoardSnapshot["savedReview"] = null
   try { savedReview = buildSavedMatchingReview(sessionId, data, admin.role === "super_admin") }
   catch { /* A failed review read must not fabricate a publishable summary or disable existing recovery. */ }
-  return { draft, savedReview, revisionToken: data.base_revision, rows: redactBoardRows(rows, admin.role === "super_admin"),
+  return { draft, savedReview, captainVersions: data.captain_versions, revisionToken: data.base_revision, rows: redactBoardRows(rows, admin.role === "super_admin"),
     lockedResultIds: data.results.filter((row) => row.status === "locked").map((row) => row.id),
     lockedMemberIds: (data.locked_member_ids ?? []).filter((id) => data.cohort_member_ids.includes(id)),
     memberLockOperations: (data.member_lock_operations ?? []).map((operation) => ({ id: operation.id, created_at: operation.created_at, locked: operation.locked })),
@@ -243,6 +246,7 @@ export async function saveMatchingBoard(input: BoardRequest & { operationId: str
   try {
     data = await captureBoard(db, input.sessionId, admin.id, input.expectedRevision)
     requireEditable(data)
+    if (input.draft.captains !== undefined && !data.captain_versions) throw new BoardValidationError("队长设置暂未启用，请刷新后重试。")
     context = contextFor(data)
     evaluation = evaluateBoard(context, input.draft, true)
   } catch (error) {
@@ -254,6 +258,7 @@ export async function saveMatchingBoard(input: BoardRequest & { operationId: str
       p_session_id: input.sessionId, p_actor_admin_id: admin.id, p_operation_id: input.operationId, p_reason: reason.reason,
       p_expected_revision: input.expectedRevision, p_engine: context.engine, p_keep_result_ids: evaluation.keepResultIds,
       p_rows: evaluation.changedRows, p_layout: { waitingDuoIds: evaluation.draft.waitingDuoIds, brokenPairs: evaluation.draft.brokenPairs,
+        ...(evaluation.draft.captains !== undefined ? { captains: boardCaptainAssignments(evaluation.draft) } : {}),
         unmatchedMessage: normalizeUnmatchedMessage(evaluation.draft.unmatchedMessage) ?? "",
         unmatchedMemberMessages: normalizeUnmatchedMemberMessages(evaluation.draft.unmatchedMemberMessages, context.cohortMemberIds),
         ...(evaluation.draft.multiMode === "grouped" ? { multiMode: "grouped", waitingMultiIds: evaluation.draft.multi?.memberIds ?? [], multiPoolSlot: evaluation.draft.multi?.bestSlot ?? null,

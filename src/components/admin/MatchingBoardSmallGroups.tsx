@@ -10,6 +10,7 @@ const validSize = (size: number) => size >= 4 && size <= 6
 
 export interface MatchingBoardSmallGroupsProps {
   groups: BoardMulti[]
+  renderCaptain?: (memberIds: string[]) => ReactNode
   recommendations: BoardSmallGroupRecommendation[]
   prefs: Record<string, BoardSubmissionPreference>
   canViewTimes: boolean
@@ -72,6 +73,7 @@ export function MatchingBoardSmallGroups(props: MatchingBoardSmallGroupsProps) {
             </div>
             <div className="flex flex-wrap gap-2">{group.memberIds.map((id) => <div key={id}>{chip(id, `group:${group.key}`)}</div>)}</div>
             {!sizeOk && <p className="mt-3 text-xs leading-relaxed text-amber-700">{group.memberIds.length < 3 ? `当前 ${group.memberIds.length} 人，请补足至少3人后保存，或解散此组。` : group.manuallyAdjusted ? `当前 ${group.memberIds.length} 人，超出系统推荐的4–6人范围；已人工调整，可保存。` : `当前 ${group.memberIds.length} 人，请调整为 4–6 人后保存，或移空解散此组。`}</p>}
+            {(sizeOk || (group.manuallyAdjusted && group.memberIds.length >= 3)) && props.renderCaptain?.(group.memberIds)}
             {canViewTimes && <MatchingBoardGroupTimes memberIds={group.memberIds} prefs={prefs} bestSlot={group.bestSlot} label={`第 ${index + 1} 个4–6人小组`} editable={editable && !groupLocked} onChange={onTimeChange ? (slot) => onTimeChange(group, slot) : undefined} />}
           </div>
         })}

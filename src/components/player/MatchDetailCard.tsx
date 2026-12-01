@@ -3,7 +3,7 @@
 import { MatchTimeSummary } from "./MatchTimeSummary"
 import type { PlayerSharedAvailability } from "@/lib/matching/player-shared-availability"
 import { useRouter } from "next/navigation"
-import { MessageSquare, CheckCircle } from "lucide-react"
+import { MessageSquare, CheckCircle, Flag } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { TagBadge } from "@/components/shared/TagBadge"
 import { localizeTag } from "@/lib/constants/tags-i18n"
@@ -44,14 +44,24 @@ interface Props {
   recommendedSlot?: string | null
   sharedAvailability?: PlayerSharedAvailability | null
   ended?: boolean
+  isCaptain?: boolean
   labels: Labels
 }
 
-export function MatchDetailCard({ partner, sessionName, reviewed, matchId, isGroup, groupMemberNames, recommendedTime, recommendedSlot, sharedAvailability, today, ended, labels }: Props) {
+export function MatchDetailCard({ partner, sessionName, reviewed, matchId, isGroup, groupMemberNames, recommendedTime, recommendedSlot, sharedAvailability, today, ended, isCaptain, labels }: Props) {
   const locale = useLocale()
   const t = useTranslations("playerMatches")
   const router = useRouter()
   const tagGroups = buildTagList(partner, labels, locale)
+  const showCaptain = isCaptain && !ended
+  const groupDetails = <>
+    {recommendedTime && (isGroup || ended) && <p className="text-xs text-muted-foreground mt-1">{labels.recommendedTime}：{recommendedTime}</p>}
+    {isGroup && groupMemberNames && groupMemberNames.length > 0 && (
+      <p className="text-xs text-muted-foreground mt-1">
+        {labels.groupMembers ?? "组员"}：{groupMemberNames.join("、")}
+      </p>
+    )}
+  </>
 
   return (
     <div className="rounded-xl bg-card p-5 shadow-soft space-y-4">
@@ -63,12 +73,7 @@ export function MatchDetailCard({ partner, sessionName, reviewed, matchId, isGro
           {sessionName && (
             <p className="text-xs text-muted-foreground mt-0.5">{sessionName}</p>
           )}
-          {recommendedTime && (isGroup || ended) && <p className="text-xs text-muted-foreground mt-1">{labels.recommendedTime}：{recommendedTime}</p>}
-          {isGroup && groupMemberNames && groupMemberNames.length > 0 && (
-            <p className="text-xs text-muted-foreground mt-1">
-              {labels.groupMembers ?? "组员"}：{groupMemberNames.join("、")}
-            </p>
-          )}
+          {!showCaptain && groupDetails}
         </div>
         {ended ? <span className="text-xs text-muted-foreground">{labels.matchEnded}</span> : reviewed ? (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -94,6 +99,13 @@ export function MatchDetailCard({ partner, sessionName, reviewed, matchId, isGro
         )}
       </div>
 
+      {showCaptain && (
+        <div className="flex items-start gap-2.5 rounded-[9px] border-s-[3px] border-bamboo bg-bamboo-muted px-[13px] py-[11px] text-sm leading-[1.65] text-ink">
+          <Flag size={16} strokeWidth={1.8} className="mt-1 shrink-0 text-primary" aria-hidden="true" />
+          <p><strong className="font-semibold">{t("captainLead")}</strong>{t(isGroup ? "captainGroupInstruction" : "captainDuoInstruction")}</p>
+        </div>
+      )}
+      {showCaptain && isGroup && <div>{groupDetails}</div>}
       {!isGroup && !ended && <MatchTimeSummary today={today} recommendedTime={recommendedTime} recommendedSlot={recommendedSlot} sharedAvailability={sharedAvailability} />}
 
       {tagGroups.length > 0 && (

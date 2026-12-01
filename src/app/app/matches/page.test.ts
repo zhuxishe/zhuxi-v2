@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   groupQuery: vi.fn(),
   reviewRounds: [] as ActivityReviewRound[],
   publications: [] as import("@/lib/matching/publication-display").MatchingPublication[],
+  captainVersions: new Map<string, number>(),
 }))
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, getLocale: async () => "zh" }))
 vi.mock("next-intl", () => ({ useLocale: () => "zh", useTranslations: () => (key: string) => key }))
@@ -29,7 +30,10 @@ vi.mock("@/lib/queries/group-members", () => ({ fetchGroupMemberNames: (...args:
 vi.mock("@/lib/queries/player-participation", () => ({ fetchPlayerParticipationRecords: (...args: unknown[]) => mocks.participationQuery(...args) }))
 vi.mock("@/lib/queries/player-rounds", () => ({ fetchPlayerRounds: (...args: unknown[]) => mocks.roundsQuery(...args) }))
 vi.mock("@/lib/activity-reviews/queries", () => ({ fetchMyActivityReviewRounds: async () => mocks.reviewRounds }))
-vi.mock("@/lib/queries/matching-publications", () => ({ fetchMyMatchingPublications: async () => mocks.publications }))
+vi.mock("@/lib/queries/matching-publications", () => ({
+  fetchMyMatchingPublications: async () => mocks.publications,
+  fetchMyMatchCaptainVersions: async () => mocks.captainVersions,
+}))
 vi.mock("@/lib/matching/use-survey-window", () => ({ useSurveyWindow: () => "open" }))
 import PlayerMatchesPage from "./page"
 
@@ -57,9 +61,23 @@ describe("participation page composition", () => {
     mocks.reviewedIds = new Set()
     mocks.reviewRounds = []
     mocks.publications = []
+    mocks.captainVersions = new Map()
     mocks.participationQuery.mockImplementation(async () => mocks.participation)
     mocks.roundsQuery.mockReset().mockResolvedValue([])
     mocks.groupQuery.mockResolvedValue([])
+  })
+
+  it("shows the captain badge on the viewer's confirmed assignment only", async () => {
+    mocks.matches = [
+      { ...pair, status: "confirmed", publication_version: 2, cancellation_status: null },
+      { ...pair, id: "other-result", status: "confirmed", publication_version: 2, cancellation_status: null },
+    ]
+    mocks.history = [{ ...pair, id: "past-result", status: "cancelled", publication_version: 1 }]
+    mocks.captainVersions = new Map([["pair-result", 2], ["other-result", 1], ["past-result", 1]])
+    const html = await renderPage()
+    expect(html.match(/captainBadge/g)).toHaveLength(1)
+    expect(html.indexOf("captainBadge")).toBeGreaterThan(html.indexOf('href="/app/matches/pair-result"'))
+    expect(html.indexOf("captainBadge")).toBeLessThan(html.indexOf('href="/app/matches/other-result"'))
   })
 
   it("shows a member's registration even when there have never been any match results", async () => {

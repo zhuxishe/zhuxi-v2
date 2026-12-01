@@ -3,6 +3,7 @@ import Taro, { useRouter, useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import { supabaseQuery } from '../../lib/supabase'
 import { getMemberId } from '../../lib/member'
+import { getMyMatchCaptainVersions } from '../../lib/match-captain'
 import { asMiniStringArray, buildMiniMatchTagGroups, emptyMiniPartnerProfile, isMiniMatchParticipant, resolveMiniMatchPartner } from '../../lib/match-detail'
 import { MatchCancellationCard } from './MatchCancellationCard'
 import { MatchReviewEntry } from './MatchReviewEntry'
@@ -18,6 +19,7 @@ export default function MatchDetailPage() {
   const [groupMemberNames, setGroupMemberNames] = useState<string[]>([])
   const [revieweeId, setRevieweeId] = useState<string | null>(null)
   const [isGroup, setIsGroup] = useState(false)
+  const [isCaptain, setIsCaptain] = useState(false)
   const [sessionName, setSessionName] = useState('')
   const [reviewed, setReviewed] = useState(false)
   const [tagGroups, setTagGroups] = useState<{ label: string; tags: string[] }[]>([])
@@ -31,11 +33,13 @@ export default function MatchDetailPage() {
 
   async function loadData() {
     setLoading(true)
+    setMatch(null)
+    setIsCaptain(false)
     try {
       const memberId = await getMemberId()
       setMyId(memberId)
       const data = await supabaseQuery<MatchDetail>('match_results', {
-        select: 'id,best_slot,rank,status,created_at,group_members,session_id,member_a_id,member_b_id,cancellation_status,cancellation_reason,cancellation_requested_at',
+        select: 'id,best_slot,rank,status,publication_version,created_at,group_members,session_id,member_a_id,member_b_id,cancellation_status,cancellation_reason,cancellation_requested_at',
         id: `eq.${id}`,
       }, { single: true })
       if (!isMiniMatchParticipant(memberId, data)) {
@@ -54,10 +58,11 @@ export default function MatchDetailPage() {
 
   async function hydrateDisplay(data: MatchDetail, memberId: string) {
     const ids = Array.isArray(data.group_members) && data.group_members.length > 0 ? data.group_members.filter((item) => item !== memberId) : [data.member_a_id === memberId ? data.member_b_id : data.member_a_id]
-    const [names, reviews, sessions] = await Promise.all([
+    const [names, reviews, sessions, captainVersions] = await Promise.all([
       ids.length ? supabaseQuery<any[]>('member_identity', { select: 'member_id,full_name,nickname', member_id: `in.(${ids.join(',')})` }) : Promise.resolve([]),
       supabaseQuery<any[]>('mutual_reviews', { select: 'id', reviewer_id: `eq.${memberId}`, match_result_id: `eq.${data.id}` }),
       data.session_id ? supabaseQuery<any[]>('match_sessions', { select: 'session_name', id: `eq.${data.session_id}` }) : Promise.resolve([]),
+      getMyMatchCaptainVersions(),
     ])
     const nameMap = new Map<string, string>()
     names?.forEach((item) => nameMap.set(item.member_id, item.full_name || item.nickname || '未知'))
@@ -66,6 +71,7 @@ export default function MatchDetailPage() {
     setGroupMemberNames(resolved.groupMemberNames)
     setRevieweeId(resolved.revieweeId)
     setIsGroup(resolved.isGroup)
+    setIsCaptain(data.status === 'confirmed' && data.publication_version > 0 && captainVersions.get(data.id) === data.publication_version)
     setReviewed(!!reviews?.length)
     if (sessions?.length) setSessionName(sessions[0].session_name || '')
     if (!resolved.isGroup && resolved.revieweeId) {
@@ -110,6 +116,10 @@ export default function MatchDetailPage() {
       <View className="card">
         <Text className="partner-name">{partnerName}</Text>
         {sessionName ? <Text className="session-name">{sessionName}</Text> : null}
+        {isCaptain && <View className="captain-message">
+          <Text className="captain-lead">作为本次活动队长，</Text>
+          <Text>{isGroup ? '请主动在微信上联系组员，一起商量活动安排～' : '请主动在微信上联系搭档，确认一下活动时间～'}</Text>
+        </View>}
         {isGroup && groupMemberNames.length ? <Text className="group-members">组员：{groupMemberNames.join('、')}</Text> : null}
         <View className="info-grid">
           {match.best_slot ? <InfoItem label="推荐时段" value={match.best_slot} /> : null}

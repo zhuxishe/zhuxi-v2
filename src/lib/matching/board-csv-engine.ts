@@ -1,3 +1,4 @@
+import { retainBoardCaptains } from "./board-captains"
 import { createHash } from "node:crypto"
 import { evaluateBoard, validateBoardStructure, type BoardContext } from "./board-engine"
 import { checkGroupConstraints, checkHardConstraints } from "./constraints"
@@ -113,7 +114,7 @@ export function previewBoardCsvText(input: { sessionId: string; revision: string
     }
     for (const item of read.assignments) if (input.context.lockedMemberIds?.includes(item.memberId) && item.pool !== "双人") errors.push({ row: item.row, member: names.get(item.memberId), group: item.groupCode || undefined, message: "此玩家已锁定在双人池，请先在后台解锁后再调整。" })
     if (errors.length) return { error: "CSV未通过共同时间或匹配条件检查。", errors }
-    const next = buildDraft(input.draft, read.assignments, collected.groups)
+    const next = retainBoardCaptains(buildDraft(input.draft, read.assignments, collected.groups), input.draft)
     const diff = summary(input.draft, next, input.people)
     const beforeMembers = membership(input.draft), afterMembers = membership(next)
     for (const row of input.context.originalRows.filter((entry) => entry.status === "locked" || (!entry.group_members?.length && [entry.member_a_id, entry.member_b_id].every((id) => !!id && input.context.lockedMemberIds?.includes(id))))) {

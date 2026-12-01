@@ -1,5 +1,6 @@
 export interface MatchDetail {
   id: string
+  publication_version: number
   best_slot: string | null
   rank: number | null
   status: string | null

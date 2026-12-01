@@ -1,5 +1,7 @@
 "use server"
 
+import { updatePublishedCaptain, type PublishedCaptainRequest } from "@/lib/matching/published-captain-service"
+
 import { fetchMatchingBoard, inspectMatchingBoardGroup, inspectMatchingBoardGroupMove, inspectMatchingBoardGroupDissolve, inspectMatchingBoardGroupTime, inspectMatchingBoardMultiMove, inspectMatchingBoardPair, inspectMatchingBoardSmallGroupCandidates, recommendMatchingBoardSmallGroups, rematchMatchingBoard, saveMatchingBoard, setMatchingBoardMemberLock } from "@/lib/matching/board-service"
 import type { BoardMemberLockRequest, BoardRequest } from "@/lib/matching/board-types"
 import { fetchSavedMatchingReview } from "@/lib/matching/session-review-service"
@@ -21,3 +23,5 @@ export async function saveBoard(input: BoardRequest & { operationId: string; rea
 export async function setBoardMemberLock(input: BoardMemberLockRequest) { return setMatchingBoardMemberLock(input) }
 export async function previewBoardCsv(input: MatchingBoardCsvRequest) { return previewMatchingBoardCsv(input) }
 export async function applyBoardCsv(input: MatchingBoardCsvRequest) { return applyMatchingBoardCsv(input) }
+
+export async function setPublishedMatchCaptain(input: PublishedCaptainRequest) { return updatePublishedCaptain(input) }

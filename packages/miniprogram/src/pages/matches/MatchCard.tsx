@@ -16,6 +16,7 @@ export default function MatchCard({ item }: MatchCardProps) {
 
   return (
     <View className="match-card" onClick={() => Taro.navigateTo({ url: `/pages/matches/detail?id=${item.match.id}` })}>
+      {item.isCaptain && <Text className="captain-badge">你是队长</Text>}
       <View className="match-header">
         <Text className="partner-name">{item.partnerName}</Text>
         {item.match.best_slot && <Text className="slot-tag">{item.match.best_slot}</Text>}

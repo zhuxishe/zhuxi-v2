@@ -5,6 +5,7 @@ export interface MatchingReviewMember {
 }
 
 export interface MatchingReviewGroup {
+  captainId?: string | null
   resultId: string
   label: string
   kind: "duo" | "multi"

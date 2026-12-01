@@ -10,7 +10,7 @@ describe("buildMiniMatchList", () => {
         best_slot: "周六晚",
         rank: 1,
         created_at: "2026-04-13T12:00:00.000Z",
-        status: "confirmed",
+        status: "confirmed", publication_version: 2,
         member_a_id: "m9",
         member_b_id: "m8",
         group_members: ["m1", "m2", "m3"],
@@ -19,7 +19,8 @@ describe("buildMiniMatchList", () => {
         ["m2", "小林"],
         ["m3", "山田"],
       ]),
-      new Set()
+      new Set(),
+      new Map([["match-1", 2]]),
     )
 
     expect(result).toEqual([{
@@ -28,7 +29,7 @@ describe("buildMiniMatchList", () => {
         best_slot: "周六晚",
         rank: 1,
         created_at: "2026-04-13T12:00:00.000Z",
-        status: "confirmed",
+        status: "confirmed", publication_version: 2,
         member_a_id: "m9",
         member_b_id: "m8",
         group_members: ["m1", "m2", "m3"],
@@ -37,7 +38,17 @@ describe("buildMiniMatchList", () => {
       groupMemberNames: ["小林", "山田"],
       revieweeId: null,
       reviewed: false,
+      isCaptain: true,
       isGroup: true,
     }])
+  })
+
+  it("omits the badge for republished results with a stale assignment, a teammate and cancelled history", () => {
+    const pair = {
+      id: "current", status: "confirmed", publication_version: 2, best_slot: null, rank: 1, created_at: "2026-12-01",
+      member_a_id: "self", member_b_id: "partner", group_members: null,
+    }
+    const results = buildMiniMatchList("self", [pair, { ...pair, id: "teammate" }, { ...pair, id: "old", status: "cancelled" }], new Map(), new Set(), new Map([["current", 1], ["old", 2]]))
+    expect(results.map(result => result.isCaptain)).toEqual([false, false, false])
   })
 })

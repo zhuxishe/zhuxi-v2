@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { CheckCheck, ChevronDown, ChevronUp, RefreshCw, Search } from "lucide-react"
+import { MatchingCaptainSelector } from "./MatchingCaptainSelector"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { MatchingReviewGroup, MatchingReviewMember, SavedMatchingReview } from "@/lib/matching/session-review-types"
@@ -14,6 +15,9 @@ export interface MatchingPublicationReviewProps {
   loading: boolean
   error?: string
   onRefresh: () => void
+  captainsEnabled?: boolean
+  onSavePublishedCaptain?: (group: MatchingReviewGroup, captainId: string | null, reason: string) => void
+  initialCaptainReason?: string
   /** A stale read may be refreshed; unsaved edits and uncertain writes must be resolved first. */
   refreshDisabled?: boolean
 }
@@ -83,12 +87,16 @@ function UnmatchedMessagesReview({ review }: { review: SavedMatchingReview }) {
   </div>
 }
 
-function ReviewContents({ review }: { review: SavedMatchingReview }) {
+function ReviewContents({ review, captainsEnabled, onSavePublishedCaptain, initialCaptainReason = "" }: {
+  review: SavedMatchingReview
+} & Pick<MatchingPublicationReviewProps, "captainsEnabled" | "onSavePublishedCaptain" | "initialCaptainReason">) {
+  const [unassignedOnly, setUnassignedOnly] = useState(false)
   const [filter, setFilter] = useState<"all" | "duo" | "multi">("all")
   const [query, setQuery] = useState("")
   const [limit, setLimit] = useState(PAGE_SIZE)
   const needle = query.trim().toLocaleLowerCase()
-  const filtered = review.groups.filter((group) => (filter === "all" || group.kind === filter) && (!needle || group.members.some((member) => matchesMember(member, needle))))
+  const assignedCount = review.groups.filter((group) => group.captainId).length
+  const filtered = review.groups.filter((group) => (!unassignedOnly || !group.captainId) && (filter === "all" || group.kind === filter) && (!needle || group.members.some((member) => matchesMember(member, needle))))
   const rows = filtered.slice(0, limit)
   const { summary } = review
   const captured = review.capturedAt && Number.isFinite(Date.parse(review.capturedAt))
@@ -103,6 +111,12 @@ function ReviewContents({ review }: { review: SavedMatchingReview }) {
       <span className="ml-auto text-xs text-muted-foreground">共 {summary.total} 人</span>
     </div>
     <div className="space-y-4 p-4 sm:p-5">
+      {captainsEnabled && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        <p>队长已指定 <strong className="font-medium tabular-nums text-foreground">{assignedCount}/{review.groups.length}</strong> 组</p>
+        <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5">
+          <input type="checkbox" checked={unassignedOnly} onChange={(event) => { setUnassignedOnly(event.target.checked); setLimit(PAGE_SIZE) }} className="size-3.5 accent-primary" />仅看未指定
+        </label>
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1 rounded-lg bg-muted/40 p-1" role="group" aria-label="筛选核对分组类型">
           {([{ value: "all", label: "全部" }, { value: "duo", label: "双人" }, { value: "multi", label: "多人" }] as const).map((item) => <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setLimit(PAGE_SIZE) }} className={cn("min-h-9 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary", filter === item.value ? "bg-background text-primary shadow-xs" : "text-muted-foreground hover:text-foreground")}>{item.label}</button>)}
@@ -111,17 +125,23 @@ function ReviewContents({ review }: { review: SavedMatchingReview }) {
       </div>
       {review.issues.length > 0 && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"><p className="font-medium">以下事项需要核对：</p><ul className="mt-1 list-disc space-y-1 pl-4">{review.issues.map((issue, index) => <li key={`${index}:${issue}`}>{issue}</li>)}</ul></div>}
       <div className="overflow-x-auto rounded-xl border border-border" tabIndex={0} role="region" aria-label="已保存匹配结果表，可横向滚动">
-        <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+        <table className={cn("w-full border-collapse text-left text-sm", captainsEnabled ? "min-w-[780px]" : "min-w-[700px]")}>
           <caption className="sr-only">当前已保存方案，每对或每组一行；时间均为日本时间。</caption>
-          <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th scope="col" className="w-28 px-3 py-3 font-medium">组别 / 人数</th><th scope="col" className="min-w-48 px-3 py-3 font-medium">匹配成员</th><th scope="col" className="w-44 px-3 py-3 font-medium">推荐时间</th><th scope="col" className="w-56 px-3 py-3 font-medium">其他共同时间</th></tr></thead>
+          <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th scope="col" className="w-28 px-3 py-3 font-medium">组别 / 人数</th><th scope="col" className="min-w-48 px-3 py-3 font-medium">匹配成员</th>{captainsEnabled && <th scope="col" className="w-28 px-3 py-3 font-medium">队长</th>}<th scope="col" className="w-44 px-3 py-3 font-medium">推荐时间</th><th scope="col" className="w-56 px-3 py-3 font-medium">其他共同时间</th></tr></thead>
           <tbody className="divide-y divide-border/70">
             {rows.map((group) => <tr key={group.resultId} data-review-result={group.resultId} className="align-top hover:bg-muted/15">
               <th scope="row" className="px-3 py-3.5 text-xs font-medium"><span className="block whitespace-nowrap text-primary">{group.label}</span><span className="mt-1 block font-normal text-muted-foreground">{group.members.length} 人{group.manuallyAdjusted && " · 人工调整"}</span></th>
               <td className="px-3 py-3.5 leading-7"><span className="break-words">{group.members.map((member) => member.name).join(group.kind === "duo" ? " ＆ " : "、")}</span></td>
+              {captainsEnabled && <td className="px-3 py-3.5 text-xs">
+                {review.sessionStatus === "confirmed" && onSavePublishedCaptain
+                  ? <MatchingCaptainSelector published members={group.members} value={group.captainId ?? null} label={group.label} initialReason={initialCaptainReason}
+                    onSave={(captainId, reason) => onSavePublishedCaptain(group, captainId, reason)} />
+                  : <span className={group.captainId ? "font-medium text-primary" : "text-muted-foreground"}>{group.members.find((member) => member.id === group.captainId)?.name ?? "未指定"}</span>}
+              </td>}
               <td className="px-3 py-3.5 text-xs leading-relaxed font-medium"><span className="whitespace-nowrap">{slotText(group.recommendedSlot)}</span></td>
               <td className="px-3 py-3.5"><OtherTimes group={group} canViewTimes={review.canViewTimes} /></td>
             </tr>)}
-            {!rows.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-foreground">{review.groups.length ? "没有符合筛选条件的分组。" : "当前已保存方案还没有有效配对或多人小组。"}</td></tr>}
+            {!rows.length && <tr><td colSpan={captainsEnabled ? 5 : 4} className="px-4 py-8 text-center text-sm text-muted-foreground">{review.groups.length ? "没有符合筛选条件的分组。" : "当前已保存方案还没有有效配对或多人小组。"}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -144,12 +164,13 @@ function ReviewContents({ review }: { review: SavedMatchingReview }) {
   </>
 }
 
-/** A read-only review of saved results. Never render stale rows as the current plan. */
-export function MatchingPublicationReview({ review, blocked, blockedReason, loading, error, onRefresh, refreshDisabled }: MatchingPublicationReviewProps) {
+/** Review only saved results. Published sessions can update a single group’s captain. */
+export function MatchingPublicationReview({ review, blocked, blockedReason, loading, error, onRefresh, refreshDisabled, captainsEnabled, onSavePublishedCaptain, initialCaptainReason }: MatchingPublicationReviewProps) {
   const unavailable = blocked || loading || !!error || !review
+  const published = captainsEnabled && review?.sessionStatus === "confirmed"
   return <section id="publication-review" aria-label="发布前结果确认" className="min-w-0 scroll-mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
     <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
-      <div><h2 className="flex items-center gap-2 text-base font-semibold"><CheckCheck className="size-4 text-primary" />发布前结果确认</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">集中核对已保存的配对、小组和共同时间；每对或每组一行。</p></div>
+      <div><h2 className="flex items-center gap-2 text-base font-semibold"><CheckCheck className="size-4 text-primary" />{published ? "已发布结果" : "发布前结果确认"}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{published && onSavePublishedCaptain ? "点击队长栏可单独更改本组队长。" : "集中核对已保存的配对、小组和共同时间；每对或每组一行。"}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         {!unavailable && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">{review.sessionStatus === "confirmed" ? `已发布${review.publicationVersion ? ` · 第 ${review.publicationVersion} 版` : ""}` : "已保存 · 尚未发布"}</span>}
         <Button type="button" size="sm" variant="outline" disabled={loading || (refreshDisabled ?? blocked)} onClick={onRefresh}><RefreshCw className={cn("size-3.5", loading && "animate-spin")} />{loading ? "核对中…" : "重新核对"}</Button>
@@ -158,6 +179,6 @@ export function MatchingPublicationReview({ review, blocked, blockedReason, load
     {blocked ? <p role="status" className="mx-4 mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 sm:mx-5 sm:mb-5">{blockedReason || "上方存在未保存调整，请先保存，再核对最终结果。"}</p>
       : loading ? <p role="status" className="px-5 pb-5 text-sm text-muted-foreground">正在读取已保存方案与当前共同时间…</p>
         : error || !review ? <p role="alert" className="mx-4 mb-4 rounded-lg bg-muted/30 p-4 text-sm leading-relaxed text-muted-foreground sm:mx-5 sm:mb-5">{error || "暂时无法读取已保存结果，请点击「重新核对」。"}</p>
-          : <ReviewContents key={review.revisionToken} review={review} />}
+          : <ReviewContents key={review.revisionToken} review={review} captainsEnabled={captainsEnabled} onSavePublishedCaptain={onSavePublishedCaptain} initialCaptainReason={initialCaptainReason} />}
   </section>
 }

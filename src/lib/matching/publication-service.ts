@@ -1,3 +1,5 @@
+import { captainMap } from "./board-captains"
+import type { BoardCaptainAssignment } from "./board-types"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { matchingPublicationError } from "./publication-errors"
@@ -75,10 +77,10 @@ export async function publishMatchingSession(input: PublicationInput): Promise<C
       // Also bind waiting/unmatched placement and every saved board detail to
       // the review. The existing authorization proof then closes the race from
       // preparation through the final atomic publication transaction.
-      const board = await db.rpc<{ base_revision?: string }>("admin_get_matching_board", { p_session_id: input.sessionId, p_actor_admin_id: input.actorAdminId })
+      const board = await db.rpc<{ base_revision?: string; layout?: { captains?: BoardCaptainAssignment[] } | null }>("admin_get_matching_board", { p_session_id: input.sessionId, p_actor_admin_id: input.actorAdminId })
       if (board.error || !board.data?.base_revision) return { error: INPUT_INVALID }
       if (board.data.base_revision !== input.expectedReviewRevision
-        || input.expectedReviewSignature !== matchingReviewPublicationSignature(input.sessionId, preparation.current_rows, preparation.capture, preparation.unmatched_message, preparation.unmatched_message_recipient_ids, preparation.unmatched_member_messages)) {
+        || input.expectedReviewSignature !== matchingReviewPublicationSignature(input.sessionId, preparation.current_rows, preparation.capture, preparation.unmatched_message, preparation.unmatched_message_recipient_ids, preparation.unmatched_member_messages, captainMap(board.data.layout?.captains))) {
         return { error: "已保存方案或共同时间已变化，请重新读取发布前结果确认，核对后再发布。" }
       }
     }

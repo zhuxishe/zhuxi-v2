@@ -9,6 +9,17 @@
 
 .partner-name { display: block; font-size: 40px; font-weight: 600; color: #2C2C2C; margin-bottom: 24px; }
 .session-name { display: block; font-size: 24px; color: #7A7A6E; margin-bottom: 8px; }
+.captain-message {
+  margin: 16px 0 24px;
+  padding: 20px 24px;
+  border-left: 6px solid #3C6E47;
+  border-radius: 16px;
+  background: #E7F0E9;
+  color: #2C2C2C;
+  font-size: 28px;
+  line-height: 1.65;
+}
+.captain-lead { font-weight: 600; }
 .group-members { display: block; font-size: 22px; color: #ABABAB; margin-bottom: 20px; line-height: 1.6; }
 
 .info-grid { display: flex; flex-wrap: wrap; gap: 16px; }

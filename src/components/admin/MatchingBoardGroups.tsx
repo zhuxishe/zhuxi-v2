@@ -10,6 +10,7 @@ const formatSlot = (slot: string | null) => slot?.replaceAll("_", " ") ?? "待�
 
 interface Props {
   groups: BoardMulti[]
+  renderCaptain?: (memberIds: string[]) => ReactNode
   candidates: BoardGroupTimeCandidates
   canViewTimes: boolean
   editable: boolean
@@ -51,6 +52,7 @@ export function MatchingBoardGroups(props: Props) {
             {group.resultId && <Button size="icon-sm" variant="ghost" disabled={lockDisabled} aria-label={`${locked(group) ? "解锁" : "锁定"}第 ${index + 1} 个多人小组`} aria-pressed={locked(group)} title="保存当前调整后可锁定或解锁小组，无需填写理由" onClick={() => onLock(group, locked(group))}>{locked(group) ? <LockKeyhole className="size-3.5" /> : <LockKeyholeOpen className="size-3.5 text-muted-foreground" />}</Button>}</div>
           </div>
           <div className="flex flex-wrap gap-2">{group.memberIds.map((id) => chip(id, `group:${group.key}`))}</div>
+          {group.memberIds.length >= 3 && props.renderCaptain?.(group.memberIds)}
           {canViewTimes && prefs && <MatchingBoardGroupTimes memberIds={group.memberIds} prefs={prefs} bestSlot={group.bestSlot} label={`第 ${index + 1} 个多人小组`} editable={editable && !locked(group)} onChange={onTimeChange ? (slot) => onTimeChange(group, slot) : undefined} />}
         </div>)}
       </div>}

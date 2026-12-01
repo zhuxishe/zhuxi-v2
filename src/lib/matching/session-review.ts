@@ -1,3 +1,4 @@
+import { captainGroupKey, captainMap } from "./board-captains"
 import { createHash } from "node:crypto"
 import { getBoardTimeOptions } from "./board-time-options"
 import type { BoardLayout, BoardSourceRow, BoardSubmissionPreference } from "./board-types"
@@ -63,12 +64,13 @@ function preferences(capture: unknown) {
  * and capture timestamps. The final publication proof still binds all existing
  * eligibility, hard-constraint, layout and saved-result revision checks.
  */
-export function matchingReviewPublicationSignature(sessionId: string, rows: readonly PublicationResultInput[], capture: unknown, unmatchedMessage?: string | null, recipientIds?: readonly string[], memberMessages?: Record<string, string | null>): string {
+export function matchingReviewPublicationSignature(sessionId: string, rows: readonly PublicationResultInput[], capture: unknown, unmatchedMessage?: string | null, recipientIds?: readonly string[], memberMessages?: Record<string, string | null>, captains: Record<string, string> = {}): string {
   const prefs = preferences(capture)
   const payload = rows.filter((row) => row.status !== "cancelled").map((row) => {
     const memberIds = idsOf(row).sort()
     const times = getBoardTimeOptions(memberIds, prefs, null)
-    return { resultId: row.id, memberIds, recommendedSlot: normalizeSlot(row.best_slot),
+    const captainId = captains[captainGroupKey(memberIds)]
+    return { resultId: row.id, memberIds, ...(captainId ? { captainId } : {}), recommendedSlot: normalizeSlot(row.best_slot),
       timeStatus: times.complete ? "ready" : "unavailable", commonSlots: times.commonSlots }
   }).sort((a, b) => a.resultId.localeCompare(b.resultId))
   const message = normalizeUnmatchedMessage(unmatchedMessage)
@@ -86,6 +88,7 @@ export function matchingReviewPublicationSignature(sessionId: string, rows: read
 /** Safe projection of a single board capture. No original run snapshot is consulted. */
 export function buildSavedMatchingReview(sessionId: string, data: SavedReviewCapture, canViewTimes: boolean): SavedMatchingReview {
   const submissions = sourceRows(data.capture), prefs = preferences(data.capture)
+  const captains = captainMap(data.layout?.captains)
   const unmatchedMessage = normalizeUnmatchedMessage(data.layout?.unmatchedMessage)
   const cohort = [...new Set(data.cohort_member_ids)]
   const personal = normalizeUnmatchedMemberMessages(data.layout?.unmatchedMemberMessages, cohort)
@@ -116,7 +119,8 @@ export function buildSavedMatchingReview(sessionId: string, data: SavedReviewCap
     if (!times.complete) issues.add("部分分组缺少有效的当前报名时间，请重新核对资料。")
     else if (!row.best_slot || !times.commonSlots.includes(normalizeSlot(row.best_slot)!)) issues.add("部分分组的推荐时间已不在全员共同时间内，请调整并保存。")
     const label = multi ? `多人 ${String(++multiGroups).padStart(2, "0")}` : `双人 ${String(++duoGroups).padStart(2, "0")}`
-    return { resultId: row.id, label, kind: multi ? "multi" as const : "duo" as const, ...(small ? { groupKind: "small" as const } : {}), ...(manual ? { manuallyAdjusted: true as const } : {}),
+    const captainId = captains[captainGroupKey(memberIds)]
+    return { resultId: row.id, label, ...(captainId ? { captainId } : {}), kind: multi ? "multi" as const : "duo" as const, ...(small ? { groupKind: "small" as const } : {}), ...(manual ? { manuallyAdjusted: true as const } : {}),
       members: memberIds.map(memberOf), recommendedSlot: normalizeSlot(row.best_slot),
       commonSlots: canViewTimes ? times.commonSlots : [], timeStatus: !canViewTimes ? "hidden" as const : times.complete ? "ready" as const : "unavailable" as const }
   })
@@ -141,7 +145,7 @@ export function buildSavedMatchingReview(sessionId: string, data: SavedReviewCap
   const publicationVersion = data.session_status === "confirmed" && rawVersions.length === 1 && Number.isSafeInteger(rawVersions[0]) && Number(rawVersions[0]) > 0
     ? rawVersions[0] as number : null
   const capturedAt = object(data.capture) && typeof data.capture.captured_at === "string" ? data.capture.captured_at : null
-  return { sessionId, revisionToken: data.base_revision, publicationSignature: matchingReviewPublicationSignature(sessionId, active, data.capture, unmatchedMessage, recipientIds, personal), unmatchedMessage,
+  return { sessionId, revisionToken: data.base_revision, publicationSignature: matchingReviewPublicationSignature(sessionId, active, data.capture, unmatchedMessage, recipientIds, personal, captains), unmatchedMessage,
     ...(Object.keys(projectedPersonal).length ? { unmatchedMemberMessages: projectedPersonal } : {}),
     ...(recipientIds !== undefined ? { messageRecipients: recipientIds.map(memberOf) } : {}),
     capturedAt, sessionStatus: data.session_status ?? "unknown", publicationVersion, canViewTimes, groups,

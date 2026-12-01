@@ -96,6 +96,30 @@ afterEach(async () => {
 })
 
 describe("matching three-pool board editing", () => {
+  it("assigns only active teams and keeps draft captain edits in the undo and save flow", async () => {
+    props.boardSnapshot!.captainVersions = {}
+    props.boardSnapshot!.draft.captains = { "A,B": "A" }
+    await render()
+    const openCaptain = async (id: string) => {
+      const trigger = document.querySelector<HTMLButtonElement>(`[data-duo-key="${id}"] button[aria-label*="的队长"]`)!
+      await act(async () => trigger.click())
+    }
+    const choose = async (label: string) => {
+      const radio = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((node) => node.parentElement?.textContent === label)!
+      await act(async () => radio.click())
+    }
+    expect(document.querySelectorAll('button[aria-label*="的队长"]')).toHaveLength(3)
+    await openCaptain("duo-ab"); await choose("不指定队长")
+    expect(document.querySelector('[data-duo-key="duo-ab"]')?.textContent).toContain("指定队长")
+    await click("撤销")
+    expect(document.querySelector('[aria-label="成员A所在组的队长，成员A"]')).not.toBeNull()
+    await openCaptain("duo-ab"); await choose("成员B")
+    expect(mocks.save).not.toHaveBeenCalled()
+    await setReason(); await click("保存调整")
+    expect(mocks.save.mock.calls[0][0].draft.captains).toEqual({ "A,B": "B" })
+    expect(document.querySelector('[aria-label="成员A所在组的队长，成员B"]')).not.toBeNull()
+  })
+
   it("splits locally, shows a grey original-pair connection and leaves the remaining partner in the duo pool", async () => {
     await render()
     await openMember("A")

@@ -72,7 +72,9 @@ const tests = String.raw`
   await no('other players cannot read member aggregate',()=>call(1,'admin_get_member_peer_score',[member(2)]),'PEER_ADMIN_REQUIRED')
   await no('anonymous cannot execute aggregate',()=>call(null,'admin_get_member_peer_score',[member(2)],'anon'),'permission denied')
 
-  await createRound(11,{purpose:'matching',status:'open',config:{}})
+  // Keep the activity ended and its review window open on any CI run date.
+  const [recentActivity] = await query("SELECT (today-3)::text AS start, (today-2)::text AS end FROM (SELECT (now() AT TIME ZONE 'Asia/Tokyo')::date AS today) AS tokyo")
+  await createRound(11,{purpose:'matching',status:'open',config:{},start:recentActivity.start,end:recentActivity.end})
   for(const person of [1,2,3,4]) await signup(11,person)
   await no('unpublished matching participant cannot view review context',()=>context(1,11),'PEER_NOT_ELIGIBLE')
   await publishMatch(11,[1,2])

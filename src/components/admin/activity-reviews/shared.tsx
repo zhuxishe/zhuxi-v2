@@ -42,6 +42,7 @@ export function useAdminReviewMutation() {
 export function adminReviewErrorMessage(code: string) {
   const messages: Record<string, string> = {
     PEER_VERSION_CONFLICT: "记录已被其他管理员或玩家更新。本次修改未保存，输入已保留；请刷新核对最新内容后重试。",
+    ROUND_REGISTRATION_FULL: "报名名额已满，无法补录或恢复报名。本次修改未保存。",
     PEER_REQUEST_CONFLICT: "本次请求与已有提交冲突，请刷新核对最新记录后重试。",
     PEER_ROSTER_REQUIRED: "请先确认至少两名实际到场玩家，再开放互评。",
     PEER_SETTINGS_INVALID: "请检查开放时间与截止时间，截止时间必须晚于开放时间。",

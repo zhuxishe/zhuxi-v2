@@ -22,6 +22,7 @@ import { MatchingEligibilityCard } from "./MatchingEligibilityCard"
 import { clearMatchingRequestId, matchingRequestId } from "./matching-run-request"
 import type { RoundStats } from "@/lib/matching/round-stats"
 import type { ActivityRegistrationLinkSummary } from "@/lib/activity-registration-links/admin-summaries"
+import { registrationManagementBlock, type AdminRegistrationAction } from "@/lib/matching/admin-registration-management"
 type Sub = Record<string, any>
 interface Props {
   round: RoundRecord
@@ -36,6 +37,10 @@ interface Props {
   eligibilitySummary?: MatchingEligibilitySummary | null
   eligibilitySummaryError?: string | null
   registrationLink?: ActivityRegistrationLinkSummary | null
+  submissionCounts?: { total: number; active: number }
+  submissionPage?: number
+  latestSessionId?: string | null
+  registrationAction?: AdminRegistrationAction
 }
 export function RoundDetailClient({
   round,
@@ -50,6 +55,7 @@ export function RoundDetailClient({
   eligibilitySummary = null,
   eligibilitySummaryError = null,
   registrationLink,
+  submissionCounts, submissionPage, latestSessionId, registrationAction,
 }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -64,7 +70,10 @@ export function RoundDetailClient({
   const purpose = getRoundPurpose(round.purpose)
   const matching = purpose === "matching"
   const hasRecoverableRuns = initialRuns.some((run) => (run.can_recover || run.can_abandon) && (run.status === "failed" || run.status === "running"))
-  const activeCount = submissions.filter((submission) => purpose !== "registration" || !submission.cancelled_at).length
+  const activeCount = submissionCounts?.active ?? submissions.filter((submission) => !submission.cancelled_at).length
+  const management = registrationAction ? { roundId: round.id, action: registrationAction, onRefresh: handleSaved,
+    blocked: registrationManagementBlock(round, initialRuns, Boolean(latestSessionId), initialNow),
+    matchingHref: matching ? latestSessionId ? `/admin/matching/${latestSessionId}` : "#round-matching-runs" : undefined } : undefined
   const config = normalizeRoundConfig(round.content_config)
   const requiresPlayerAnswers = config.questions.some((question) => question.required)
   const editable = canManageSubmissions && round.status !== "matched" && matching
@@ -164,11 +173,11 @@ export function RoundDetailClient({
           />
         </div>
       )}
-      {matching && <MatchingRunRecords runs={initialRuns} loading={loading} auditReason={matchingReason} onRefresh={() => router.refresh()} onRecover={handleRecover} onAbandon={handleAbandon} />}
+      {matching && <div id="round-matching-runs"><MatchingRunRecords runs={initialRuns} loading={loading} auditReason={matchingReason} onRefresh={() => router.refresh()} onRecover={handleRecover} onAbandon={handleAbandon} /></div>}
       {matching && requiresPlayerAnswers && <p className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground">本期包含必填补充问题，请成员自行提交问卷；后台新增与 Excel 导入已暂停，已有问卷仍可编辑。</p>}
       {matching && canImportMembers && !requiresPlayerAnswers ? <RoundImportPanel key={round.id} roundId={round.id} roundStatus={round.status} /> : null}
       {matching && <RoundStatsPanel stats={stats} activityStart={round.activity_start} activityEnd={round.activity_end} />}
-      <RoundSubmissionRecords roundName={round.round_name} purpose={purpose} config={config} submissions={submissions} editable={editable} showRaw={canManageSubmissions} onEdit={handleEdit} onCreate={() => setCreateOpen(true)} />
+      <RoundSubmissionRecords roundName={round.round_name} purpose={purpose} config={config} submissions={submissions} editable={editable} showRaw={canManageSubmissions} onEdit={handleEdit} onCreate={() => setCreateOpen(true)} counts={submissionCounts} page={submissionPage} management={management} />
       {matching && canManageSubmissions && editOpen && editSub && <SubmissionEditDialog key={editSub.id} open={editOpen} onOpenChange={setEditOpen} roundId={round.id} mode="edit" submission={editSub} activityStart={round.activity_start} activityEnd={round.activity_end} onSaved={handleSaved} />}
       {matching && canManageSubmissions && <SubmissionEditDialog open={createOpen} onOpenChange={setCreateOpen} roundId={round.id} mode="create" availableMembers={availableMembers} activityStart={round.activity_start} activityEnd={round.activity_end} onSaved={handleSaved} />}
     </div>

@@ -53,10 +53,10 @@ describe("personal participation queries", () => {
     expect(requests.every((request) => !request.searchParams.has("cancelled_at"))).toBe(true)
   })
 
-  it("loads current availability for a cancelled player's history and detail, keeping their saved answers", async () => {
+  it.each(["registration", "matching"] as const)("loads current availability for a cancelled %s signup's history and detail, keeping its saved answers", async (purpose) => {
     const now = Date.now()
     records = [{ ...base, cancelled_at: new Date(now - 30_000).toISOString(), custom_answers: { food: "veg" }, round: {
-      ...base.round, status: "open", survey_start: new Date(now - 60_000).toISOString(), survey_end: new Date(now + 60_000).toISOString(),
+      ...base.round, purpose, status: "open", survey_start: new Date(now - 60_000).toISOString(), survey_end: new Date(now + 60_000).toISOString(),
     } }]
     const expected = { count: 30, limit: 30, isRegistered: false }
     expect((await fetchPlayerParticipationRecords("member"))[0].round.capacity).toEqual(expected)

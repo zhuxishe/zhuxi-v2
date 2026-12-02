@@ -181,6 +181,18 @@ describe("survey form expiry and recovery", () => {
     expect(find(render({ purpose: "announcement" }), (_type, props) => Boolean(props.onClick))).toBeUndefined()
   })
 
+  it("labels a cancelled matching form as a new signup while retaining its exact answer version", async () => {
+    const cancelled = { id: "matching-answer", game_type_pref: "都可以", gender_pref: "都可以", availability: { "2026-10-01": ["下午"] },
+      interest_tags: [], social_style: null, message: null, updated_at: "2026-09-29T00:30:00.123456Z",
+      cancelled_at: "2026-09-29T00:30:00Z", cancelled_by_staff: true }
+    const tree = render({ purpose: "matching", existing: cancelled })
+    expect(find(tree, (_type, props) => props.role === "status")?.children).toBe("registration.staffCancelledAnswers")
+    await find(tree, (_type, props) => props.children === "registration.rejoin")?.onClick?.()
+    expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
+      registrationIntent: "rejoin", submissionId: cancelled.id, expectedUpdatedAt: cancelled.updated_at,
+    }))
+  })
+
   it("blocks missing required custom answers before sending", async () => {
     const config = normalizeRoundConfig({ questions: [{ id: "q1", type: "text", label: { zh: "备注", ja: "" }, required: true, options: [] }] })
     await submitButton(render({ config })).onClick()

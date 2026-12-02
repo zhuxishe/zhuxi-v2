@@ -1476,6 +1476,7 @@ export type Database = {
       match_round_submissions: {
         Row: {
           cancelled_at: string | null
+          cancelled_by_staff: boolean
           audit_reason: string | null
           custom_answers: Json
           config_revision: number
@@ -1494,6 +1495,7 @@ export type Database = {
         }
         Insert: {
           cancelled_at?: string | null
+          cancelled_by_staff?: boolean
           audit_reason?: string | null
           custom_answers?: Json
           config_revision?: number
@@ -1512,6 +1514,7 @@ export type Database = {
         }
         Update: {
           cancelled_at?: string | null
+          cancelled_by_staff?: boolean
           audit_reason?: string | null
           custom_answers?: Json
           config_revision?: number
@@ -3338,6 +3341,26 @@ export type Database = {
           p_expected_updated_at?: string | null
           p_config_revision?: number | null
           p_answers?: Json
+        }
+        Returns: Json
+      }
+      admin_manage_round_registration: {
+        Args: {
+          p_round_id: string
+          p_submission_id: string
+          p_expected_updated_at: string | null
+          p_operation: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      rejoin_my_matching_submission: {
+        Args: {
+          p_round_id: string
+          p_submission_id: string
+          p_expected_updated_at: string | null
+          p_config_revision: number
+          p_answers: Json
         }
         Returns: Json
       }

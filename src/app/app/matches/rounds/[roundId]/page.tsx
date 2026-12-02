@@ -30,7 +30,7 @@ export default async function ParticipationRecordPage({ params }: { params: Prom
     </Link>
     <RoundDetails roundName={round.round_name} purpose={getRoundPurpose(round.purpose)} config={normalizeRoundConfig(round.content_config)} surveyEnd={round.survey_end} showFormHeading={false} />
     <ParticipationRecordActions key={`${record.id}:${record.updated_at}`} round={round} initialNow={new Date().toISOString()}
-      cancelledAt={record.cancelled_at} updatedAt={record.updated_at} />
+      cancelledAt={record.cancelled_at} cancelledByStaff={record.cancelled_by_staff} updatedAt={record.updated_at} />
     {reviewRound && <ActivityReviewEntry round={reviewRound} locale={locale} />}
     <ParticipationAnswers record={record} />
     {(record.created_at || record.updated_at) && <div className="space-y-1 text-xs leading-5 text-muted-foreground">

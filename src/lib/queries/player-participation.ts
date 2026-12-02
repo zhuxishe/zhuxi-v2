@@ -12,7 +12,7 @@ export async function fetchPlayerParticipationRecords(memberId: string): Promise
   const records: PlayerParticipationRecord[] = []
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await db.from("match_round_submissions")
-      .select(`id, created_at, updated_at, cancelled_at, round:match_rounds!inner(${ROUND_COLUMNS})`)
+      .select(`id, created_at, updated_at, cancelled_at, cancelled_by_staff, round:match_rounds!inner(${ROUND_COLUMNS})`)
       .eq("member_id", memberId)
       .is("round.deleted_at", null)
       .order("created_at", { ascending: false, nullsFirst: false })
@@ -20,7 +20,7 @@ export async function fetchPlayerParticipationRecords(memberId: string): Promise
       .range(from, from + PAGE_SIZE - 1)
     if (error) throw new Error("Unable to load your participation records")
     const page = data ?? []
-    const rejoinable = page.filter(({ cancelled_at, round }) => cancelled_at && round.purpose === "registration" && getSurveyWindowState(round) === "open")
+    const rejoinable = page.filter(({ cancelled_at, round }) => cancelled_at && round.purpose !== "announcement" && getSurveyWindowState(round) === "open")
     const capacities = await fetchRoundCapacities(rejoinable.map(({ round }) => round.id), db)
     records.push(...page.map((record) => {
       const capacity = capacities.get(record.round.id)
@@ -35,13 +35,13 @@ export async function fetchPlayerParticipationDetail(memberId: string, roundId: 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roundId)) return null
   const db = await createClient()
   const { data, error } = await db.from("match_round_submissions")
-    .select(`id, created_at, updated_at, cancelled_at, game_type_pref, gender_pref, availability, interest_tags, social_style, message, custom_answers, round:match_rounds!inner(${ROUND_COLUMNS})`)
+    .select(`id, created_at, updated_at, cancelled_at, cancelled_by_staff, game_type_pref, gender_pref, availability, interest_tags, social_style, message, custom_answers, round:match_rounds!inner(${ROUND_COLUMNS})`)
     .eq("member_id", memberId)
     .eq("round_id", roundId)
     .is("round.deleted_at", null)
     .maybeSingle()
   if (error) throw new Error("Unable to load your participation record")
-  if (!data || data.round.purpose !== "registration" || getSurveyWindowState(data.round) !== "open") return data
+  if (!data || (data.round.purpose !== "registration" && !data.cancelled_at) || getSurveyWindowState(data.round) !== "open") return data
   const capacity = (await fetchRoundCapacities([roundId], db)).get(roundId)
   return capacity ? { ...data, round: { ...data.round, capacity } } : data
 }

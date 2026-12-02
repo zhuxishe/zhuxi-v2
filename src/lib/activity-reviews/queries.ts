@@ -10,7 +10,7 @@ interface RpcClient { rpc(name: string, args?: Record<string, unknown>): Promise
 export class ActivityReviewError extends Error { constructor(public code: string) { super(code) } }
 export function activityReviewErrorCode(error: unknown) {
   const value = error instanceof Error ? error.message : String(record(error).message ?? "")
-  return value.match(/\bPEER_[A-Z_]+\b/)?.[0] ?? "PEER_SAVE_FAILED"
+  return value.match(/\b(?:PEER_[A-Z_]+|ROUND_REGISTRATION_FULL)\b/)?.[0] ?? "PEER_SAVE_FAILED"
 }
 export async function activityReviewRpc(name: string, args?: Record<string, unknown>): Promise<unknown> {
   const client = await createClient()

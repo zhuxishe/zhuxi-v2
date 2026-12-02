@@ -26,5 +26,7 @@ describe("mini round state helpers", () => {
     expect(buildMiniRoundCardState(round, false)?.statusText).toContain("报名已满")
     expect(buildMiniRoundCardState({ ...round, registrationCapacity: { ...cap, registered_count: 29 } }, false)?.statusText).toContain("仅剩 1 个名额")
     expect(buildMiniRoundCardState({ ...round, registrationCapacity: { ...cap, is_registered: true } }, true)?.statusText).toBe("已提交 — 点击修改")
+    expect(buildMiniRoundCardState({ ...round, previouslyCancelled: true }, false)?.statusText).toBe("报名已取消 · 当前名额已满")
+    expect(buildMiniRoundCardState({ ...round, registrationCapacity: null, previouslyCancelled: true }, false)?.statusText).toBe("报名已取消 · 点击重新报名")
   })
 })

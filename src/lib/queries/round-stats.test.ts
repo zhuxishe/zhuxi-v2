@@ -32,7 +32,7 @@ beforeEach(() => {
       if (sourceError) return new Response(JSON.stringify({ code: "42501", message: "statistics query denied" }), { status: 403 })
       const selected = rows.filter((row) => params.get("round_id") === `eq.${row.round_id}`
         && (params.get("cancelled_at") !== "is.null" || row.cancelled_at === null))
-        .slice(0, Number(params.get("limit") ?? rows.length))
+        .slice(Number(params.get("offset") ?? 0), Number(params.get("offset") ?? 0) + Number(params.get("limit") ?? rows.length))
         .map(({ game_type_pref, gender_pref, availability, member }) => ({ game_type_pref, gender_pref, availability, member }))
       return new Response(JSON.stringify(selected), { headers: { "content-type": "application/json" } })
     } },
@@ -68,6 +68,13 @@ describe("administrator round demographic read boundary", () => {
     await expect(fetchRoundStats("round-a")).rejects.toThrow("not an administrator")
     expect(mocks.client).not.toHaveBeenCalled()
     expect(requests).toEqual([])
+  })
+
+  it("includes active players beyond the first page of 500", async () => {
+    rows = Array.from({ length: 507 }, () => submission("round-a", "male", "都可以"))
+    rows[0].cancelled_at = "2026-10-01T12:00:00Z"
+    expect(await fetchRoundStats("round-a")).toMatchObject({ total: 506, genderDist: { male: 506 } })
+    expect(requests.map(({ url }) => url.searchParams.get("offset"))).toEqual(["0", "500"])
   })
 
   it("allows ordinary administrators to receive the same aggregate-only statistics", async () => {

@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth/admin"
-import { fetchRound, fetchRoundSubmissions, fetchRoundStats } from "@/lib/queries/rounds"
+import { fetchRound, fetchRoundSubmissions, fetchRoundStats, fetchRoundSubmissionCounts, fetchLatestRoundSessionId } from "@/lib/queries/rounds"
 import { fetchMemberBriefList } from "@/lib/queries/members"
 import { AdminTopBar } from "@/components/admin/AdminTopBar"
 import { RoundDetailClient } from "@/components/admin/RoundDetailClient"
@@ -12,12 +12,14 @@ import { fetchRoundMatchingRuns } from "@/lib/queries/matching-runs"
 import { fetchMatchingEligibilitySummary } from "@/lib/matching/eligibility-summary"
 import { fetchLinkedLargeActivitySummaries } from "@/lib/activity-registration-links/admin-summaries"
 import { isLinkableSignupRound } from "@/lib/activity-registration-links/eligibility"
+import { manageRoundRegistration } from "./registration-actions"
 
 interface Props {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ submissionsPage?: string }>
 }
 
-export default async function RoundDetailPage({ params }: Props) {
+export default async function RoundDetailPage({ params, searchParams }: Props) {
   const { id } = await params
   const admin = await requireAdmin()
 
@@ -28,8 +30,13 @@ export default async function RoundDetailPage({ params }: Props) {
     notFound()
   }
 
-  const [submissions, stats, allMembers, activityReviewSummary, runs, eligibility, registrationLinks] = await Promise.all([
-    fetchRoundSubmissions(id),
+  const requestedPage = Number((await searchParams).submissionsPage)
+  const [records, stats, allMembers, activityReviewSummary, runs, eligibility, registrationLinks, latestSessionId] = await Promise.all([
+    fetchRoundSubmissionCounts(id).then(async (counts) => {
+      const maxPage = Math.max(1, Math.ceil(counts.total / 500))
+      const page = Number.isSafeInteger(requestedPage) ? Math.min(maxPage, Math.max(1, requestedPage)) : 1
+      return { counts, page, submissions: await fetchRoundSubmissions(id, page) }
+    }),
     fetchRoundStats(id),
     fetchMemberBriefList(),
     getRoundPurpose(round.purpose) === "registration" ? fetchAdminActivityReviewRoundSummary(id) : Promise.resolve(null),
@@ -41,6 +48,7 @@ export default async function RoundDetailPage({ params }: Props) {
       }))
       : Promise.resolve({ summary: null, error: null }),
     !round.is_test ? fetchLinkedLargeActivitySummaries([id]) : Promise.resolve(null),
+    getRoundPurpose(round.purpose) === "matching" ? fetchLatestRoundSessionId(id) : Promise.resolve(null),
   ])
   const registrationLink = registrationLinks?.[id]
 
@@ -58,7 +66,11 @@ export default async function RoundDetailPage({ params }: Props) {
           key={round.id}
           round={round}
           initialNow={new Date().toISOString()}
-          submissions={submissions}
+          submissions={records.submissions}
+          submissionCounts={records.counts}
+          submissionPage={records.page}
+          registrationAction={manageRoundRegistration}
+          latestSessionId={latestSessionId}
           stats={stats}
           allMembers={allMembers}
           canManageSubmissions={admin.role === "super_admin"}

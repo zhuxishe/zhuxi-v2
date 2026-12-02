@@ -844,6 +844,9 @@
     "confirmCancel": "取消を確定",
     "cancelling": "取消中…",
     "reregister": "再度申し込む",
+    "staffCancelledAt": "スタッフが {time}（日本時間）に申し込みを取り消しました。",
+    "staffCancelledStatus": "スタッフが申し込みを取り消しました",
+    "cancelledClosedHint": "申し込みは取り消されました。提出した回答は引き続き確認できます。",
     "cancelledAt": "取消日時：{time}（日本時間）",
     "reregisterHint": "申込は取り消されました。回答は保存されており、受付期間中は再度申し込めます。",
     "cancelUnavailableHint": "ご自身での取消受付は終了しました。取り消す場合はスタッフにご連絡ください。",
@@ -1110,6 +1113,8 @@
       "editHint": "送信済みの申込内容です。変更した場合は保存してください。",
       "successTitle": "申込みを受け付けました！",
       "successDescription": "申込内容を保存しました。イベントの案内をご確認ください。",
+      "cancelledAnswers": "申し込みは取り消されています。以前の回答は保存されています。",
+      "staffCancelledAnswers": "スタッフが申し込みを取り消しました。以前の回答は保存されています。",
       "rejoin": "再度申し込む"
     },
     "details": {
@@ -1396,6 +1401,7 @@
     "surveyResponseChanged": "この回答は別の画面または管理画面で変更されています。入力内容はこの画面に残っています。必要な内容をコピーしてから再読み込みし、最新の回答を確認してください。",
     "surveyReadOnly": "この募集はお知らせのみです。回答の送信は不要です。",
     "registrationChanged": "申込状況が変更されています。ページを再読み込みしてから操作してください。",
+    "matchingRegistrationFrozen": "この回はマッチング処理に入ったため、現在は再度申し込めません。以前の回答は保存されています。",
     "registrationCancelUnavailable": "現在、ご自身で申込を取り消すことはできません。スタッフにご連絡ください。",
     "registrationNotFound": "申込記録が見つかりません。"
   },

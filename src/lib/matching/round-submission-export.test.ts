@@ -49,8 +49,8 @@ describe("round submission export", () => {
     expect(csv).toContain("可用时间")
     expect(csv).toContain("2026-10-10")
     expect(csv).toContain("推理")
-    expect(csv).not.toContain("报名状态")
-    expect(csv).not.toContain("取消时间")
+    expect(csv).toContain('"报名状态","取消时间"')
+    expect(csv).toContain('"有效报名",""')
   })
 
   it.each(["UTC", "America/Los_Angeles", "Asia/Tokyo"])("exports Tokyo seconds independently of the browser timezone (%s)", (zone) => {
@@ -69,7 +69,7 @@ describe("round submission export", () => {
     const member = { member_number: "ZXS_016", member_identity: { full_name: "测试甲", school_name: "测试学校" } }
     const csv = buildRoundSubmissionCsv([{ member_id: "internal-uuid", member: array ? [member] : member,
       created_at: "2026-10-30T10:58:37.478936+00:00" }], normalizeRoundConfig({}), "matching")
-    expect(csv.split("\r\n")[0]).toBe('\uFEFF"成员编号","姓名","学校","提交时间","游戏类型","搭档性别偏好","可用时间","兴趣题材","社交风格","留言","玩家性别"')
+    expect(csv.split("\r\n")[0]).toBe('\uFEFF"成员编号","姓名","学校","提交时间","游戏类型","搭档性别偏好","可用时间","兴趣题材","社交风格","留言","报名状态","取消时间","玩家性别"')
     expect(csv.split("\r\n")[1]).toContain('"ZXS_016","测试甲","测试学校","2026-10-30 19:58:37"')
     expect(csv).not.toContain("internal-uuid")
   })
@@ -87,7 +87,7 @@ describe("round submission export", () => {
 
   it.each([["male", "男"], ["female", "女"], ["other", "其他"], [null, "未填写"], [undefined, "未填写"], ["unexpected", "未填写"]])("exports personal gender %j without confusing partner preference", (gender, expected) => {
     const csv = buildRoundSubmissionCsv([{ gender_pref: "女", member: { member_number: "ZXS_016", member_identity: { full_name: "示例甲", gender } }, custom_answers: { food: ["veg"] } }], config, "matching")
-    expect(csv.split("\r\n")[0]).toBe('\uFEFF"成员编号","姓名","学校","提交时间","游戏类型","搭档性别偏好","可用时间","兴趣题材","社交风格","留言","饮食选择","玩家性别"')
+    expect(csv.split("\r\n")[0]).toBe('\uFEFF"成员编号","姓名","学校","提交时间","游戏类型","搭档性别偏好","可用时间","兴趣题材","社交风格","留言","报名状态","取消时间","饮食选择","玩家性别"')
     expect(csv.split("\r\n")[1].split(",")[5]).toBe('"女"')
     expect(csv.split("\r\n")[1]).toMatch(new RegExp(`,"素食","${expected}"$`))
   })

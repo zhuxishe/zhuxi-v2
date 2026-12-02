@@ -42,6 +42,7 @@ interface Props {
     id?: string
     updated_at?: string | null
     cancelled_at?: string | null
+    cancelled_by_staff?: boolean
     game_type_pref: string
     gender_pref: string
     availability: Record<string, string[]>
@@ -114,6 +115,7 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
         ...(purpose === "registration" ? { registrationIntent: existing ? existing.cancelled_at ? "rejoin" : "update" : "create",
           expectedUpdatedAt: existing?.updated_at ?? null } : {
           submissionId: existing?.id ?? null, expectedUpdatedAt: existing?.updated_at ?? null,
+          ...(existing?.cancelled_at ? { registrationIntent: "rejoin" as const } : {}),
         }),
       })
       if (res.error) {
@@ -127,7 +129,7 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
         }
         if (res.error === "roundParticipationNotAllowed") setParticipationDenied(true)
         if (res.error === "matchingProfileIncomplete" && "missingProfiles" in res) setMissingProfiles(res.missingProfiles ?? [])
-        if (["surveyExpired", "surveyClosed", "surveyNotStarted", "roundNotFound", "surveyUpdated", "surveyReadOnly", "registrationChanged"].includes(res.error)) setServerClosed(true)
+        if (["surveyExpired", "surveyClosed", "surveyNotStarted", "roundNotFound", "surveyUpdated", "surveyReadOnly", "registrationChanged", "matchingRegistrationFrozen"].includes(res.error)) setServerClosed(true)
         setError(tErr.has(res.error) ? tErr(res.error) : res.error)
         return
       }
@@ -151,6 +153,7 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
         onRetry={() => router.refresh()}
         onComplete={() => router.push(buildMatchingCompletionHref({ roundId, fromParticipation }))} />
       <RoundDetails roundName={roundName} purpose={purpose} config={config} surveyEnd={surveyEnd} full={full} showFormHeading={!registered} />
+      {existing?.cancelled_at && <p role="status" className="rounded-xl border bg-muted/30 px-4 py-3 text-sm">{t(existing.cancelled_by_staff ? "registration.staffCancelledAnswers" : "registration.cancelledAnswers")}</p>}
       {purpose !== "announcement" && <>
         <fieldset disabled={blocked || submitting || cancelling} className="space-y-6 disabled:opacity-70">
           <RoundFormFields purpose={purpose} config={config} activityStart={activityStart} activityEnd={activityEnd}

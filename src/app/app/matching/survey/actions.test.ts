@@ -272,6 +272,18 @@ describe("survey submission availability", () => {
     }))
   })
 
+  it("uses the explicit matching rejoin operation only after checking outstanding reviews", async () => {
+    const rejoin = { ...input, submissionId: "saved", registrationIntent: "rejoin" as const, expectedUpdatedAt: "2026-09-29T00:30:00.123456Z" }
+    mocks.from.mockReturnValue(readRound({ ...round, purpose: "matching" }))
+    mocks.reviews.mockResolvedValueOnce({ blockers: [{ round_id: "earlier" }] })
+    expect((await submitSurvey(rejoin)).error).toBe("registrationReviewRequired")
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(await submitSurvey(rejoin)).toEqual({ success: true })
+    expect(mocks.rpc).toHaveBeenCalledWith("rejoin_my_matching_submission", expect.objectContaining({
+      p_round_id: rejoin.roundId, p_submission_id: rejoin.submissionId, p_expected_updated_at: rejoin.expectedUpdatedAt,
+    }))
+  })
+
   it.each([{ message: "MATCHING_SUBMISSION_CHANGED", code: "40001" }, { code: "23505" }])("reports an answer conflict without discarding input or claiming success", async (error) => {
     mocks.from.mockReturnValueOnce(readRound(round))
     mocks.rpc.mockResolvedValue({ error })

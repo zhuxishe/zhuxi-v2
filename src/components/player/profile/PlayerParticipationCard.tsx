@@ -42,7 +42,7 @@ export function PlayerParticipationCard({ record, initialNow, reviewRound }: { r
         {activityTime && <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span>{activityTime}</span></p>}
         {location && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span className="break-words">{location}</span></p>}
       </div>}
-      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">{cancelled ? t("cancelledAt", { time: formatSurveyTime(record.cancelled_at!, locale) }) : editable ? t("editableUntil", { time: formatSurveyTime(round.survey_end, locale) }) : t(state === "open" && purpose === "registration" ? "registrationConfirmed" : "readOnlyShort")}</p>
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">{cancelled ? t(record.cancelled_by_staff ? "staffCancelledAt" : "cancelledAt", { time: formatSurveyTime(record.cancelled_at!, locale) }) : editable ? t("editableUntil", { time: formatSurveyTime(round.survey_end, locale) }) : t(state === "open" && purpose === "registration" ? "registrationConfirmed" : "readOnlyShort")}</p>
     </div>
     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/70 bg-muted/25 px-4 py-2.5">
       {reviewRound && <ActivityReviewEntry round={reviewRound} locale={locale} compact />}

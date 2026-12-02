@@ -12,7 +12,7 @@ export function participationEditHref(roundId: string) {
 }
 
 export function isRegistrationCancelled(round: RoundRecord, cancelledAt?: string | null) {
-  return getRoundPurpose(round.purpose) === "registration" && Boolean(cancelledAt)
+  return getRoundPurpose(round.purpose) !== "announcement" && Boolean(cancelledAt)
 }
 
 export function canEditParticipation(round: RoundRecord, state: SurveyWindowState, cancelledAt?: string | null) {

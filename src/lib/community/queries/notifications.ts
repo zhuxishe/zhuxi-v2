@@ -45,6 +45,7 @@ export const COMMUNITY_SECURITY_NOTIFICATION_TYPES = [
 export const COMMUNITY_TRANSACTIONAL_NOTIFICATION_TYPES = [
   "registration_submitted",
   "matching_submitted",
+  "staff_signup_cancelled",
 ] as const
 
 export const COMMUNITY_MATCHING_PUBLICATION_NOTIFICATION_TYPES = [
@@ -110,8 +111,9 @@ export async function fetchCommunityNotifications(
   }
 
   const rows = (notificationsResult.data ?? []) as NotificationRow[]
-  // Comment likes never reveal the actor, including in the notification bell.
-  const profileIds = [...new Set(rows.flatMap((row) => row.notification_type !== "comment_like" && row.actor_profile_id ? [row.actor_profile_id] : []))]
+  const visibleActor = (row: NotificationRow) =>
+    row.notification_type === "comment_like" || row.notification_type === "staff_signup_cancelled" ? null : row.actor_profile_id
+  const profileIds = [...new Set(rows.flatMap((row) => visibleActor(row) ?? []))]
   const postIds = [...new Set(rows.flatMap((row) => row.post_id ? [row.post_id] : []))]
   const commentIds = [...new Set(rows.flatMap((row) => row.comment_id ? [row.comment_id] : []))]
   const announcementIds = [...new Set(rows.flatMap((row) => row.announcement_id ? [row.announcement_id] : []))]
@@ -188,8 +190,13 @@ export async function fetchCommunityNotifications(
       const target = hasCommunityBan && row.report_id
         ? { href: null, unavailable: false }
         : resolvedTarget
-      const cancelled = row.notification_type === "registration_submitted" && row.round_id && cancelledRoundIds.has(row.round_id)
+      const cancelledReceipt = (row.notification_type === "registration_submitted" || row.notification_type === "matching_submitted")
+        && row.round_id && cancelledRoundIds.has(row.round_id)
+      const receiptBody = cancelledReceipt
+        ? (locale === "ja" ? "この申込は取り消されました。記録を開くと詳細を確認できます。" : "这次报名已取消，点击查看保留的报名记录。")
+        : undefined
       const isCommentLike = row.notification_type === "comment_like"
+      const actorId = visibleActor(row)
       const matchingCopy = matchingNotificationCopy(row.notification_type, locale, row.round_id ? matchingRounds.get(row.round_id) : undefined)
       const matchingHint = matchingTarget?.state
         ? matchingNotificationUnavailableCopy(locale, matchingTarget.state)
@@ -200,11 +207,11 @@ export async function fetchCommunityNotifications(
         title: isCommentLike
           ? (locale === "ja" ? `${row.group_count}人があなたのコメントにいいねしました` : `有 ${row.group_count} 人赞了你的评论`)
           : matchingCopy?.title ?? ((locale === "ja" ? row.title_ja : row.title_zh) || row.title_zh || row.title_ja || ""),
-        body: matchingHint?.body ?? matchingCopy?.body ?? (isCommentLike ? "" : cancelled ? (locale === "ja" ? "この申込は取り消されました。記録を開くと詳細を確認できます。" : "这次报名已取消，点击查看保留的报名记录。") : (locale === "ja" ? row.body_ja : row.body_zh) || row.body_zh || row.body_ja || ""),
+        body: matchingHint?.body ?? receiptBody ?? matchingCopy?.body ?? (isCommentLike ? "" : (locale === "ja" ? row.body_ja : row.body_zh) || row.body_zh || row.body_ja || ""),
         href: target.href,
         unavailable: target.unavailable,
         ...(matchingHint ? { unavailableHint: matchingHint.hint } : {}),
-        actor: !isCommentLike && row.actor_profile_id ? profiles.get(row.actor_profile_id) ?? null : null,
+        actor: actorId ? profiles.get(actorId) ?? null : null,
         groupCount: row.group_count,
         readAt: row.read_at,
         createdAt: row.created_at,

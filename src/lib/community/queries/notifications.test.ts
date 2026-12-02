@@ -60,6 +60,7 @@ describe("community notification visibility after a permanent ban", () => {
       ...COMMUNITY_SECURITY_NOTIFICATION_TYPES,
       "registration_submitted",
       "matching_submitted",
+      "staff_signup_cancelled",
       ...COMMUNITY_MATCHING_PUBLICATION_NOTIFICATION_TYPES,
       "birthday_completion",
     ])
@@ -76,7 +77,7 @@ describe("community notification targets", () => {
     )).toEqual({ href: "/app/profile/birthday", unavailable: false })
   })
 
-  it.each(["registration_submitted", "matching_submitted"])("links %s to the member's permanent record", (notificationType) => {
+  it.each(["registration_submitted", "matching_submitted", "staff_signup_cancelled"])("links %s to the member's permanent record", (notificationType) => {
     expect(resolveCommunityNotificationTarget(
       target({ roundId: "closed-round", notificationType }),
       publishedPosts,

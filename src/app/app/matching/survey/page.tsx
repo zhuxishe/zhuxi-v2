@@ -135,6 +135,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
           id: existing.id,
           updated_at: existing.updated_at,
           cancelled_at: existing.cancelled_at,
+          cancelled_by_staff: existing.cancelled_by_staff,
           game_type_pref: existing.game_type_pref,
           gender_pref: existing.gender_pref,
           availability: existing.availability as Record<string, string[]>,

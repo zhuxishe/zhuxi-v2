@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { supabaseQuery } from '../../lib/supabase'
 import { getMemberId } from '../../lib/member'
 import { requireAuth } from '../../lib/auth'
-import { fetchMiniOpenRound } from '../../lib/open-round'
+import { fetchMiniOpenRound, fetchMiniSubmission, type MiniMatchingSubmission } from '../../lib/open-round'
 import { getNext14Days } from './survey-constants'
 import { getMiniSurveyRoundError, miniSurveySubmitError } from './survey-submit'
 import type { MiniSurveyRoundGuardInput } from './survey-submit'
-import { miniSubmissionRevision } from '../../lib/round-compatibility'
+import { saveMiniMatchingSurvey } from './save-matching-survey'
 import { SurveyPreferenceCard } from './SurveyPreferenceCard'
 import { SurveyAvailabilityCard } from './SurveyAvailabilityCard'
 import { SurveyMessageCard } from './SurveyMessageCard'
@@ -20,7 +20,7 @@ export default function Survey() {
   const [roundName, setRoundName] = useState('')
   const [roundRevision, setRoundRevision] = useState<number | undefined>(undefined)
   const [noRound, setNoRound] = useState(false)
-  const [hasExistingSubmission, setHasExistingSubmission] = useState(false)
+  const [existing, setExisting] = useState<MiniMatchingSubmission | null>(null)
   const [gameType, setGameType] = useState('')
   const [genderPref, setGenderPref] = useState('')
   const [availability, setAvailability] = useState<Record<string, string[]>>({})
@@ -51,7 +51,7 @@ export default function Survey() {
     setLoading(true)
     try {
       setNoRound(false)
-      setHasExistingSubmission(false)
+      setExisting(null)
       resetForm()
       const round = await fetchMiniOpenRound()
       if (!round) {
@@ -62,10 +62,10 @@ export default function Survey() {
       setRoundRevision(round.config_revision)
       setRoundName(round.round_name || '当前轮次')
       const memberId = await getMemberId()
-      const submissions = await supabaseQuery<any[]>('match_round_submissions', { select: '*', round_id: `eq.${round.id}`, member_id: `eq.${memberId}` })
-      if (submissions?.length) {
-        setHasExistingSubmission(true)
-        hydrateForm(submissions[0])
+      const submission = await fetchMiniSubmission(round, memberId, true)
+      if (submission) {
+        setExisting(submission)
+        hydrateForm(submission)
       }
     } catch (err) {
       console.error('加载问卷失败:', err)
@@ -76,7 +76,7 @@ export default function Survey() {
     }
   }
 
-  function hydrateForm(submission: any) {
+  function hydrateForm(submission: MiniMatchingSubmission) {
     setGameType(submission.game_type_pref || '')
     setGenderPref(submission.gender_pref || '')
     setAvailability(submission.availability || {})
@@ -111,9 +111,8 @@ export default function Survey() {
       if (roundError) throw new Error(roundError)
 
       const memberId = await getMemberId()
-      await supabaseQuery('match_round_submissions', { on_conflict: 'round_id,member_id' }, {
-        method: 'POST',
-        body: { round_id: roundId, member_id: memberId, game_type_pref: gameType, gender_pref: genderPref, availability, interest_tags: interestTags, social_style: socialStyle || null, message: message.trim() || null, ...miniSubmissionRevision(roundRevision) },
+      await saveMiniMatchingSurvey(roundId, roundRevision, memberId, existing, {
+        game_type_pref: gameType, gender_pref: genderPref, availability, interest_tags: interestTags, social_style: socialStyle || null, message: message.trim() || null,
       })
       Taro.showToast({ title: '提交成功', icon: 'success' })
       setTimeout(() => Taro.redirectTo({ url: '/pages/survey/success' }), 800)
@@ -131,6 +130,7 @@ export default function Survey() {
   return (
     <View className="survey-page">
       <Text className="round-name">{roundName}</Text>
+      {existing?.cancelled_at && <Text className="capacity-hint">{existing.cancelled_by_staff ? '工作人员已取消你的报名。' : '报名已取消。'}原答案已保留。</Text>}
       <SurveyPreferenceCard
         gameType={gameType}
         genderPref={genderPref}
@@ -147,7 +147,7 @@ export default function Survey() {
         已报名 {capacity.registered_count}/{capacity.capacity} 人{full ? ' · 名额已满' : !capacity.is_registered && capacity.capacity - capacity.registered_count === 1 ? ' · 仅剩 1 个名额' : ''}
       </Text>}
       <View className={full ? 'submit-btn full' : 'submit-btn'} onClick={!submitting && !full ? handleSubmit : undefined}>
-        <Text className="submit-text">{full ? '报名人数已满' : submitting ? '提交中...' : hasExistingSubmission ? '更新问卷' : '提交问卷'}</Text>
+        <Text className="submit-text">{full ? '报名人数已满' : submitting ? '提交中...' : existing?.cancelled_at ? '重新报名' : existing ? '更新问卷' : '提交问卷'}</Text>
       </View>
     </View>
   )

@@ -81,22 +81,21 @@ export async function submitSurvey(input: SubmitSurveyInput): Promise<SurveySubm
     || (input.expectedUpdatedAt != null && (typeof input.expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(input.expectedUpdatedAt))))) {
     return { error: "invalidSurveyInput" }
   }
-  if (round.purpose === "registration" && (
-    (input.registrationIntent !== undefined && !["create", "update", "rejoin"].includes(input.registrationIntent))
+  const registration = round.purpose === "registration"
+  if ((input.registrationIntent !== undefined && !["create", "update", "rejoin"].includes(input.registrationIntent))
     || (input.registrationIntent && input.registrationIntent !== "create" && !Object.hasOwn(input, "expectedUpdatedAt"))
-    || (input.expectedUpdatedAt != null && (typeof input.expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(input.expectedUpdatedAt))))
-  )) return { error: "invalidSurveyInput" }
-  const newRegistration = round.purpose === "registration"
-    ? input.registrationIntent !== "update" : !input.submissionId
+    || (!registration && input.registrationIntent === "rejoin" && !input.submissionId)) return { error: "invalidSurveyInput" }
+  const rejoining = input.registrationIntent === "rejoin"
+  const newRegistration = registration ? input.registrationIntent !== "update" : rejoining || !input.submissionId
   if (newRegistration) {
     const reviewError = await registrationReviewError(round.id)
     if (reviewError) return reviewError
   }
-  const { error } = round.purpose === "registration" ? await supabase.rpc("manage_my_registration", {
+  const { error } = registration ? await supabase.rpc("manage_my_registration", {
     p_round_id: input.roundId, p_operation: input.registrationIntent ?? "create",
     p_expected_updated_at: input.expectedUpdatedAt ?? null,
     p_config_revision: input.configRevision ?? 0, p_custom_answers: answers.customAnswers,
-  }) : await supabase.rpc("save_my_matching_submission", {
+  }) : await supabase.rpc(rejoining ? "rejoin_my_matching_submission" : "save_my_matching_submission", {
     p_round_id: input.roundId, p_submission_id: input.submissionId ?? null,
     p_expected_updated_at: input.expectedUpdatedAt ?? null, p_config_revision: input.configRevision ?? 0,
     p_answers: {
@@ -108,6 +107,7 @@ export async function submitSurvey(input: SubmitSurveyInput): Promise<SurveySubm
 
   if (error) {
     if (error.message?.includes("ROUND_REGISTRATION_FULL")) return { error: "roundRegistrationFull" }
+    if (error.message?.includes("ROUND_REGISTRATION_FROZEN")) return { error: "matchingRegistrationFrozen" }
     console.error("[submitSurvey] save", error)
     if (error.message?.includes("REGISTRATION_REVIEW_REQUIRED")) {
       // Re-read current obligations rather than trusting stale preflight data.

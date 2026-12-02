@@ -68,8 +68,11 @@ describe("participation record presentation", () => {
     expect(canReregisterParticipation(round, "open", cancelled_at)).toBe(true)
     expect(canReregisterParticipation(round, "expired", cancelled_at)).toBe(false)
     expect(canReregisterParticipation(round, "scheduled", cancelled_at)).toBe(false)
-    expect(participationStatus({ ...round, purpose: "matching" }, "open", cancelled_at)).toBe("submitted")
-    expect(canReregisterParticipation({ ...round, purpose: "matching" }, "open", cancelled_at)).toBe(false)
+    const matchingRound = { ...round, purpose: "matching" as const }
+    expect(participationStatus(matchingRound, "open", cancelled_at)).toBe("cancelled")
+    expect(canReregisterParticipation(matchingRound, "open", cancelled_at)).toBe(true)
+    expect(canEditParticipation(matchingRound, "open", cancelled_at)).toBe(false)
+    expect(canCancelRegistration(matchingRound, "open")).toBe(false)
   })
 
   it("localizes saved choice labels while retaining free text verbatim", () => {

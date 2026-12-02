@@ -25,6 +25,10 @@ describe("peer review query transport", () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "missing private catalog function" } })
     await expect(activityReviewRpc("player_list_round_peer_review_events")).rejects.toThrow("PEER_UNAVAILABLE")
   })
+  it("preserves the full-roster error when restoring a registration from the review roster", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "ROUND_REGISTRATION_FULL" } })
+    await expect(activityReviewRpc("admin_restore_unified_review_registration")).rejects.toThrow("ROUND_REGISTRATION_FULL")
+  })
   it("returns empty activity links if the feature is not deployed", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42883", message: "function does not exist" } })
     expect(await fetchMyActivityReviewRounds()).toEqual([])

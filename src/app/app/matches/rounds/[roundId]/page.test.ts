@@ -8,6 +8,7 @@ vi.mock("@/lib/activity-reviews/queries", () => ({ fetchMyActivityReviewRounds: 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound }))
 vi.mock("next-intl/server", () => ({ getLocale: async () => "zh", getTranslations: async () => (key: string) => key }))
 import ParticipationRecordPage from "./page"
+import { ParticipationRecordActions } from "@/components/player/profile/ParticipationRecordActions"
 import LegacyParticipationRecordPage from "@/app/app/profile/stats/rounds/[roundId]/page"
 
 const roundId = "429eea31-9986-42a8-b2b9-67f792e07173"
@@ -46,6 +47,16 @@ describe("participation detail route migration", () => {
     expect(mocks.detail).toHaveBeenCalledWith("own-member", roundId)
     mocks.detail.mockResolvedValue(null)
     await expect(ParticipationRecordPage({ params })).rejects.toThrow("notFound")
+  })
+
+  it("passes the staff cancellation on the owned record to the visible status", async () => {
+    const cancelledAt = "2026-12-01T10:00:00Z"
+    mocks.detail.mockResolvedValue({ id: "saved", cancelled_at: cancelledAt, cancelled_by_staff: true,
+      round: { id: roundId, round_name: "匹配", purpose: "matching", survey_end: cancelledAt } })
+    const page = await ParticipationRecordPage({ params })
+    const status = page.props.children.find((node: ReactNode) => isValidElement(node) && node.type === ParticipationRecordActions)
+    expect(status.props).toMatchObject({ cancelledAt, cancelledByStaff: true })
+    expect(mocks.detail).toHaveBeenCalledWith("own-member", roundId)
   })
 
   it("does not look up a record or redirect when player authentication fails", async () => {

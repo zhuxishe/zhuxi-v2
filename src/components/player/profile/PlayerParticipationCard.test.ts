@@ -111,6 +111,19 @@ describe("participation record controls", () => {
     expect(html).not.toContain(">cancelRegistration<")
   })
 
+  it.each(["matching", "registration"] as const)("puts staff attribution in the %s detail status, including after collection ends", (purpose) => {
+    mocks.state = "expired"
+    const props = { round: { ...record.round, purpose }, initialNow: "2026-09-30T08:00:00Z",
+      cancelledAt: "2026-09-29T08:00:00Z", updatedAt: null }
+    const staff = renderToStaticMarkup(createElement(ParticipationRecordActions, { ...props, cancelledByStaff: true }))
+    expect(staff).toContain('role="status">staffCancelledStatus</p>')
+    expect(staff).toContain("cancelledClosedHint")
+    expect(staff).not.toContain("/app/matching/survey")
+    const own = renderToStaticMarkup(createElement(ParticipationRecordActions, props))
+    expect(own).toContain('role="status">status.cancelled</p>')
+    expect(own).not.toContain("staffCancelledStatus")
+  })
+
   it("limits the cancel control to active registration while the collection window remains open", () => {
     const props = { round: record.round, initialNow: "2026-09-29T12:00:00Z", updatedAt: null }
     const active = renderToStaticMarkup(createElement(ParticipationRecordActions, props))

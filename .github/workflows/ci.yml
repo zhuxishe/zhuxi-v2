@@ -70,6 +70,8 @@ jobs:
           node supabase/audits/round-audience-admin-pglite.mjs
           node supabase/audits/registration-review-gate-pglite.mjs
           node supabase/audits/round-registration-capacity-pglite.mjs
+          node supabase/audits/admin-round-registration-pglite.mjs
+          node supabase/audits/admin-cancelled-matching-publication-pglite.mjs
           node supabase/audits/unified-activity-peer-scores-pglite.mjs
           node supabase/audits/unified-peer-confirmation-and-requests-pglite.mjs
           node supabase/audits/admin-peer-score-directory-pglite.mjs

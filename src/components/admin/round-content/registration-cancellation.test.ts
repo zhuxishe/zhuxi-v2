@@ -16,7 +16,7 @@ describe("registration cancellation in admin records", () => {
       roundName: "Event", purpose: "registration", config, submissions: [active, cancelled],
       editable: false, showRaw: true, onEdit: () => {}, onCreate: () => {},
     }))
-    expect(html).toContain("有效 1 人 · 已取消 1 人")
+    expect(html).toContain("有效 1 人 · 已取消 1 人 · 共 2 份")
     expect(html).toContain("Cancelled member")
     expect(html).toContain("Active member")
     expect(html).toContain("导出文件包含报名状态及取消时间")

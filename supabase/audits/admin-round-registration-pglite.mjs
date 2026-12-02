@@ -1,0 +1,135 @@
+// In-memory integration test. Replays real player, privacy, roster and capacity guards.
+import assert from 'node:assert/strict'
+process.env.ROUND_REGISTRATION_CAPACITY_FIXTURE = '1'
+const { registrationCapacityFixture: f } = await import('./registration-review-gate-pglite.mjs')
+const { db, query, read, as, call, createRound, round, member } = f
+const migration = (file) => db.exec(read('supabase/migrations/' + file))
+const reason = '玩家联系工作人员更改报名'
+const registration = (actor, n, op='create', token=null) => call(actor, 'manage_my_registration', [round(n),op,token,0,{}])
+const change = (actor,n,s,op,why=reason) => call(actor,'admin_manage_round_registration',[round(n),s.id,s.updated_at,op,why])
+const answer = { game_type_pref:'都可以',gender_pref:'都可以',availability:{'2026-11-05':['晚上']},interest_tags:[], message:'保留原答卷' }
+const saveMatch = (actor,n,s,answers=answer) => call(actor,'save_my_matching_submission',[round(n),s?.id ?? null,s?.updated_at ?? null,0,answers])
+const rejoin = (actor,n,s,answers=answer) => call(actor,'rejoin_my_matching_submission',[round(n),s.id,s.updated_at,0,answers])
+const state = async id => (await query('SELECT to_jsonb(s) AS data FROM public.match_round_submissions s WHERE id=$1',[id]))[0].data
+const auditCount = async () => (await query('SELECT count(*)::int AS n FROM round_registration.staff_changes'))[0].n
+const notices = () => query("SELECT * FROM public.community_notifications WHERE notification_type='staff_signup_cancelled'")
+try {
+  await db.exec(`CREATE SCHEMA matching_run; CREATE TABLE matching_run.jobs(round_id uuid,status text);
+    CREATE SCHEMA matching_import; CREATE TABLE matching_import.identities(round_id uuid,member_id uuid);
+    CREATE TABLE fixture_profile_incomplete(member_id uuid PRIMARY KEY);
+    CREATE FUNCTION private.member_matching_readiness(m uuid) RETURNS jsonb LANGUAGE sql AS
+      $$ SELECT jsonb_build_object('missing',CASE WHEN EXISTS (SELECT 1 FROM public.fixture_profile_incomplete WHERE member_id=m)
+        THEN '["profile"]'::jsonb ELSE '[]'::jsonb END) $$;
+    CREATE FUNCTION public.get_my_test_round_ids() RETURNS uuid[] LANGUAGE sql STABLE AS $$ SELECT ARRAY[]::uuid[] $$`)
+  const readiness = read('supabase/migrations/20261022162627_matching_profile_readiness.sql')
+  await db.exec(readiness.slice(readiness.indexOf('CREATE FUNCTION private.guard_matching_profile_readiness()'),
+    readiness.indexOf('REVOKE ALL ON FUNCTION private.matching_required_answers_valid')))
+  const audience = read('supabase/migrations/20261025041806_test_account_pool_isolation.sql')
+  await db.exec(audience.slice(audience.indexOf('CREATE FUNCTION private.test_pool_guard_submission()'),
+    audience.indexOf('CREATE FUNCTION private.test_pool_assert_session_scope')))
+  await migration('20261022175617_matching_survey_submission_concurrency.sql')
+  await migration('20261022180705_isolate_matching_submission_guard.sql')
+  await migration('20261105095725_registration_review_gate.sql')
+  await migration('20261202133407_round_registration_capacity.sql')
+  const future = {eventStart:new Date(Date.now()+86400000).toISOString(),eventEnd:new Date(Date.now()+90000000).toISOString(),location:{zh:'东京'},questions:[]}
+  await createRound(1,{config:future}); await createRound(2,{purpose:'matching',config:{}}); await createRound(3)
+  const historical = await registration(1,1)
+  const firstMatch = await saveMatch(4,2)
+  const started = await registration(8,3)
+  await migration('20261202152812_admin_round_registration_lifecycle.sql')
+
+  assert.equal((await state(historical.id)).cancelled_by_staff,false)
+  for (const actor of [1,12]) await assert.rejects(change(actor,1,historical,'cancel'),/ADMIN_REQUIRED/)
+  await assert.rejects(change(11,1,historical,'cancel','短'),/MEMBER_MASTER_OPERATION_REASON_REQUIRED/)
+  await assert.rejects(change(11,2,historical,'cancel'),/REGISTRATION_STATE_CHANGED/)
+  await assert.rejects(change(10,3,started,'cancel'),/ROUND_REGISTRATION_EVENT_STARTED/)
+  await assert.rejects(as(11,()=>query('SELECT * FROM round_registration.staff_changes')),/permission denied/)
+  await assert.rejects(as(1,()=>query('UPDATE public.match_round_submissions SET cancelled_by_staff=true WHERE id=$1',[historical.id])),/REGISTRATION_STATE_CHANGED/)
+  assert.equal(await auditCount(),0)
+  await call(11,'admin_save_round_with_capacity',[round(1),0,null,1,null])
+  await call(11,'admin_save_round_peer_review_settings',[round(1),false,future.eventStart,future.eventEnd,0,'报名后自动纳入',true])
+  const c=await change(11,1,historical,'cancel')
+  assert.equal((await state(c.id)).cancelled_by_staff,true)
+  assert.equal((await state(c.id)).audit_reason,null)
+  assert.deepEqual(await change(11,1,historical,'cancel'),c)
+  assert.equal((await notices()).length,1)
+  assert.equal((await notices())[0].recipient_member_id,member(1))
+  assert.equal(JSON.stringify(await notices()).includes(reason),false)
+  assert.equal(await auditCount(),1)
+  assert.equal((await query('SELECT private.peer_member_eligible($1,$2) AS yes',[round(1),member(1)]))[0].yes,false)
+  const playerVisible = await as(1,()=>query('SELECT * FROM public.match_round_submissions WHERE id=$1',[historical.id]))
+  assert.equal(JSON.stringify(playerVisible).includes(reason),false)
+  await assert.rejects(registration(1,1,'update',historical.updated_at),/REGISTRATION_STATE_CHANGED/)
+  const other=await registration(2,1)
+  await assert.rejects(change(10,1,c,'restore'),/ROUND_REGISTRATION_FULL/)
+  assert.equal(await auditCount(),1)
+  const withdrawn=await registration(2,1,'cancel',other.updated_at)
+  assert.equal((await state(withdrawn.id)).cancelled_by_staff,false)
+  const restored=await change(10,1,c,'restore')
+  assert.equal((await state(restored.id)).cancelled_by_staff,false)
+  assert.equal((await state(restored.id)).cancelled_at,null)
+  await assert.rejects(change(11,1,historical,'cancel'),/REGISTRATION_STATE_CHANGED/)
+  const c2=await change(10,1,restored,'cancel')
+  const playerReturn=await registration(1,1,'rejoin',c2.updated_at)
+  assert.equal((await state(playerReturn.id)).cancelled_by_staff,false)
+  assert.equal((await notices()).length,2)
+
+  await call(11,'admin_save_round_with_capacity',[round(2),0,null,1,null])
+  const mc=await change(10,2,firstMatch,'cancel')
+  assert.equal((await state(mc.id)).message,answer.message)
+  await assert.rejects(saveMatch(4,2,mc),/REGISTRATION_STATE_CHANGED/)
+  await assert.rejects(rejoin(3,2,mc),/MATCHING_SUBMISSION_CHANGED/)
+  await assert.rejects(rejoin(4,2,firstMatch),/MATCHING_SUBMISSION_CHANGED/)
+  await assert.rejects(rejoin(4,2,mc,{...answer,availability:{}}),/MEMBER_MASTER_SUBMISSION_TIME_REQUIRED/)
+  const replacement=await saveMatch(3,2)
+  await assert.rejects(rejoin(4,2,mc),/ROUND_REGISTRATION_FULL/)
+  await assert.rejects(change(11,2,mc,'restore'),/ROUND_REGISTRATION_FULL/)
+  await change(11,2,replacement,'cancel')
+  const rejoined=await rejoin(4,2,mc,{...answer,message:'已重新报名'})
+  assert.equal((await state(mc.id)).message,'已重新报名')
+  assert.equal((await state(mc.id)).cancelled_by_staff,false)
+
+  await query("INSERT INTO matching_run.jobs VALUES ($1,'failed')",[round(2)])
+  await assert.rejects(change(11,2,rejoined,'cancel'),/ROUND_REGISTRATION_FROZEN/)
+  await query("UPDATE matching_run.jobs SET status='abandoned'")
+  const cancelledAgain=await change(11,2,rejoined,'cancel')
+  await query("INSERT INTO public.match_sessions(round_id,status) VALUES($1,'draft')",[round(2)])
+  await assert.rejects(change(11,2,cancelledAgain,'restore'),/ROUND_REGISTRATION_FROZEN/)
+  await assert.rejects(rejoin(4,2,cancelledAgain),/ROUND_REGISTRATION_FROZEN/)
+  await query('DELETE FROM public.match_sessions WHERE round_id=$1',[round(2)])
+  await query("UPDATE public.match_rounds SET status='closed' WHERE id=$1",[round(2)])
+  await assert.rejects(rejoin(4,2,cancelledAgain),/MEMBER_MASTER_SUBMISSION_ROUND_CLOSED/)
+  await query('INSERT INTO fixture_profile_incomplete VALUES ($1)',[member(4)])
+  await assert.rejects(change(11,2,cancelledAgain,'restore'),/MATCHING_PROFILE_INCOMPLETE/)
+  await query('DELETE FROM fixture_profile_incomplete')
+  await query('UPDATE public.members SET is_test=true WHERE id=$1',[member(4)])
+  await assert.rejects(change(11,2,cancelledAgain,'restore'),/TEST_ROUND_MEMBER_NOT_ALLOWED/)
+  await query('UPDATE public.members SET is_test=false WHERE id=$1',[member(4)])
+  // An ended, review-enabled activity with two attendees creates a real outstanding requirement.
+  await registration(4,3)
+  await query(`INSERT INTO private.round_peer_review_settings(round_id,enabled,opens_at,closes_at,roster_confirmed)
+    VALUES($1,true,now()-interval '2 days',now()+interval '1 day',true)`,[round(3)])
+  for (const n of [4,8]) await query("INSERT INTO private.round_peer_review_participants(round_id,member_id,included,source) VALUES($1,$2,true,'registered')",[round(3),member(n)])
+  await assert.rejects(change(10,2,cancelledAgain,'restore'),/REGISTRATION_REVIEW_REQUIRED/)
+  await query('UPDATE private.round_peer_review_settings SET enabled=false WHERE round_id=$1',[round(3)])
+  await change(11,2,cancelledAgain,'restore')
+  // Unbound participants imported into this particular round have a staff audit without an inbox.
+  await createRound(7,{purpose:'matching',config:{}})
+  const unbound=await saveMatch(9,7)
+  await query("UPDATE public.members SET user_id=NULL,account_status='unbound' WHERE id=$1",[member(9)])
+  await assert.rejects(change(11,7,unbound,'cancel'),/REGISTRATION_MEMBER_INELIGIBLE/)
+  await query('INSERT INTO matching_import.identities VALUES($1,$2)',[round(7),member(9)])
+  const inboxBefore=(await notices()).length
+  await change(11,7,unbound,'cancel')
+  assert.equal((await notices()).length,inboxBefore)
+  const receipt = (await query('SELECT * FROM round_registration.staff_changes ORDER BY applied_at LIMIT 1'))[0]
+  assert.equal(receipt.reason,reason)
+  assert.equal(receipt.operation,'cancel')
+  assert.ok(receipt.actor_admin_id && receipt.result_version)
+  const subjectCount=(await query('SELECT count(*)::int AS n FROM round_registration.staff_changes WHERE member_id=$1',[member(1)]))[0].n
+  await query('UPDATE public.members SET anonymized_at=now() WHERE id=$1',[member(1)])
+  assert.equal((await query('SELECT count(*)::int AS n FROM round_registration.staff_changes WHERE member_id=$1',[member(1)]))[0].n,subjectCount)
+  assert.ok((await query('SELECT reason FROM round_registration.staff_changes WHERE member_id=$1',[member(1)])).every(row=>row.reason==='隐私处理已清除'))
+  assert.equal((await query('SELECT reason FROM round_registration.staff_changes WHERE member_id=$1 LIMIT 1',[member(4)]))[0].reason,reason)
+  console.log('PASS admin signup permissions, audit privacy, provenance, notifications, stale/replayed actions, review eligibility, capacity rollback, player rejoin and matching freeze')
+} finally { await db.close() }

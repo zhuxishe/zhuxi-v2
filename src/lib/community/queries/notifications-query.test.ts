@@ -173,10 +173,20 @@ describe("notification delivery with the real Supabase request builder", () => {
     expect(items[0]).toMatchObject({ body: receipt.body_zh, href: null, unavailable: true })
   })
 
-  it("never rewrites matching questionnaire receipts as registration cancellations", async () => {
+  it("keeps the original matching receipt and shows the current signup state", async () => {
     notifications = [{ ...receipt, notification_type: "matching_submitted" }]; submissions[0].cancelled_at = now
     const { items } = await fetchCommunityNotifications("member", "zh", { limit: 8 })
-    expect(items[0]).toMatchObject({ title: "匹配问卷已提交", body: "「秋季活动」的匹配问卷已保存，可在参与记录中查看。", unavailable: false })
+    expect(items[0]).toMatchObject({ title: "匹配问卷已提交", body: "这次报名已取消，点击查看保留的报名记录。", unavailable: false })
+    submissions[0].cancelled_at = null
+    expect((await fetchCommunityNotifications("member", "zh", { limit: 8 })).items[0].body).toContain("匹配问卷已保存")
+  })
+
+  it("retains the dated staff cancellation notice and detail link after rejoining", async () => {
+    banned = true
+    notifications = [{ ...receipt, notification_type: "staff_signup_cancelled", actor_profile_id: "private-staff", body_zh: "工作人员已取消你在「秋季活动」的报名。" }]
+    const result = await fetchCommunityNotifications("member", "zh", { limit: 8 })
+    expect(result.items[0]).toMatchObject({ body: notifications[0].body_zh, actor: null, href: "/app/matches/rounds/closed-round" })
+    expect(requests.some((url) => url.pathname.endsWith("/community_profiles"))).toBe(false)
   })
 
   it("keeps the member's cancelled transactional receipt visible after a community ban", async () => {

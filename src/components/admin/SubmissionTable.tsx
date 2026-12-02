@@ -13,6 +13,7 @@ interface Props {
   onEdit?: (sub: Sub) => void
   editable?: boolean
   showRaw?: boolean
+  renderAction?: (sub: Sub) => React.ReactNode
 }
 
 const GAME_TYPE_COLORS: Record<string, string> = {
@@ -21,7 +22,7 @@ const GAME_TYPE_COLORS: Record<string, string> = {
   "都可以": "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
 }
 
-export function SubmissionTable({ submissions, onEdit, editable = true, showRaw = true }: Props) {
+export function SubmissionTable({ submissions, onEdit, editable = true, showRaw = true, renderAction }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   if (submissions.length === 0) {
@@ -44,31 +45,33 @@ export function SubmissionTable({ submissions, onEdit, editable = true, showRaw 
           return (
             <div
               key={sub.id}
-              className="flex items-center justify-between gap-3 rounded-lg bg-card px-4 py-3 ring-1 ring-foreground/10"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-card px-4 py-3 ring-1 ring-foreground/10"
             >
               <div>
                 <span className="text-sm font-medium">{name}</span>
                 {school && <span className="ml-3 text-xs text-muted-foreground">{school}</span>}
               </div>
               <span className="text-xs text-muted-foreground">
-                已提交 · 原始问卷仅超级管理员可查看
+                {sub.cancelled_at ? `已取消 · ${sub.cancelled_by_staff ? "工作人员代取消 · " : ""}${formatAdminDateTime(sub.cancelled_at)}（日本时间）` : "有效报名"} · 原始问卷仅超级管理员可查看
               </span>
+              {renderAction?.(sub)}
             </div>
           )
         }
 
         return (
           <div key={sub.id} className="rounded-lg bg-card ring-1 ring-foreground/10">
-            <div className="relative">
+            <div className="flex flex-wrap items-center gap-1 px-3 py-1">
               <button
                 type="button"
                 onClick={() => setExpandedId(expanded ? null : sub.id)}
                 aria-expanded={expanded}
                 aria-controls={`submission-${sub.id}`}
-                className="flex w-full items-center justify-between px-4 py-3 text-left"
+                className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-1 py-2 text-left"
               >
-                <span className="flex items-center gap-3">
+                <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">{name}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${sub.cancelled_at ? "bg-muted" : "bg-primary/10 text-primary"}`}>{sub.cancelled_at ? "已取消" : "有效报名"}</span>
                   {school && <span className="text-xs text-muted-foreground">{school}</span>}
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${GAME_TYPE_COLORS[sub.game_type_pref] ?? ""}`}>
                     {sub.game_type_pref}
@@ -79,23 +82,21 @@ export function SubmissionTable({ submissions, onEdit, editable = true, showRaw 
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="text-xs text-muted-foreground">{dayCount}天 {slotCount}时段</span>
-                  {editable && onEdit && (
-                    <span className="size-5.5" aria-hidden="true" />
-                  )}
                   {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                 </span>
               </button>
-              {editable && onEdit && (
+              {editable && onEdit && !sub.cancelled_at && (
                 <button
                   type="button"
                   onClick={() => onEdit(sub)}
-                  className="absolute right-11 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-muted transition-colors"
+                  className="rounded p-2 hover:bg-muted transition-colors"
                   title="编辑问卷"
                   aria-label="编辑问卷"
                 >
                   <Pencil className="size-3.5 text-muted-foreground" />
                 </button>
               )}
+              {renderAction?.(sub)}
             </div>
 
             {expanded && (
@@ -135,6 +136,7 @@ export function SubmissionTable({ submissions, onEdit, editable = true, showRaw 
                 )}
                 <p className="text-[10px] text-muted-foreground">
                   提交时间: {formatAdminDateTime(sub.created_at)}
+                  {sub.cancelled_at && ` · ${sub.cancelled_by_staff ? "工作人员代取消 · " : ""}取消时间: ${formatAdminDateTime(sub.cancelled_at)}（日本时间）`}
                 </p>
               </div>
             )}

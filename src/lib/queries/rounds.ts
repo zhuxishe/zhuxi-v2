@@ -41,12 +41,16 @@ export async function fetchRound(id: string) {
   return data
 }
 
-export async function fetchRoundHasSession(roundId: string): Promise<boolean> {
+export async function fetchLatestRoundSessionId(roundId: string): Promise<string | null> {
   await requireAdmin()
   const db = await createClient()
-  const { data, error } = await db.from("match_sessions").select("id").eq("round_id", roundId).limit(1).maybeSingle()
+  const { data, error } = await db.from("match_sessions").select("id").eq("round_id", roundId).order("created_at", { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
-  return Boolean(data)
+  return data?.id ?? null
+}
+
+export async function fetchRoundHasSession(roundId: string): Promise<boolean> {
+  return Boolean(await fetchLatestRoundSessionId(roundId))
 }
 
 /** The editor only needs counts to lock the question structure and preview available places. */
@@ -60,20 +64,20 @@ export async function fetchRoundSubmissionCounts(roundId: string) {
 }
 
 /** 获取某轮次的所有问卷提交 */
-export async function fetchRoundSubmissions(roundId: string) {
+export async function fetchRoundSubmissions(roundId: string, page = 1) {
   const admin = await requireAdmin()
   const supabase = createAdminClient()
   const columns = admin.role === "super_admin"
     ? `
       id, round_id, member_id, game_type_pref, gender_pref, availability,
-      interest_tags, social_style, message, created_at, updated_at, cancelled_at,
+      interest_tags, social_style, message, created_at, updated_at, cancelled_at, cancelled_by_staff,
       member:members (
         id, member_number, anonymized_at,
         member_identity (full_name, nickname, school_name, gender)
       )
     `
     : `
-      id, round_id, member_id, created_at, updated_at, cancelled_at,
+      id, round_id, member_id, created_at, updated_at, cancelled_at, cancelled_by_staff,
       member:members (
         id,
         member_identity (full_name, nickname, school_name)
@@ -84,26 +88,34 @@ export async function fetchRoundSubmissions(roundId: string) {
     .select(select)
     .eq("round_id", roundId)
     .order("created_at", { ascending: false })
-    .limit(500)
-  let { data, error } = await query(admin.role === "super_admin" ? `${columns}, custom_answers` : columns)
-  if (admin.role === "super_admin" && isRoundSetupError(error)) ({ data, error } = await query(columns))
-  if (error) throw error
-  return data ?? []
+    .order("id")
+    .range((page - 1) * 500, page * 500 - 1)
+  let availableColumns = columns
+  const read = () => query(admin.role === "super_admin" ? `${availableColumns}, custom_answers` : availableColumns)
+  let result = await read()
+  if (isRoundSetupError(result.error) && result.error?.message.includes("cancelled_by_staff")) {
+    availableColumns = columns.replace(", cancelled_by_staff", "")
+    result = await read()
+  }
+  if (admin.role === "super_admin" && isRoundSetupError(result.error)) result = await query(availableColumns)
+  if (result.error) throw result.error
+  return result.data ?? []
 }
 
 /** 获取某轮次的问卷统计；本人性别与搭档倾向只返回聚合，不返回个人资料。 */
 export async function fetchRoundStats(roundId: string): Promise<RoundStats> {
   await requireAdmin()
   const supabase = createAdminClient()
-  const { data: submissions, error } = await supabase
-    .from("match_round_submissions")
-    .select("game_type_pref, gender_pref, availability, member:members(member_identity(gender))")
-    .eq("round_id", roundId)
-    .is("cancelled_at", null)
-    .limit(500)
-
-  if (error) throw error
-  return summarizeRoundStats(submissions ?? [])
+  const submissions = []
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("match_round_submissions")
+      .select("game_type_pref, gender_pref, availability, member:members(member_identity(gender))")
+      .eq("round_id", roundId).is("cancelled_at", null).order("id").range(offset, offset + 499)
+    if (error) throw error
+    submissions.push(...(data ?? []))
+    if (!data || data.length < 500) break
+  }
+  return summarizeRoundStats(submissions)
 }
 
 /** 获取当前 open 的轮次（玩家端用） */
@@ -131,7 +143,7 @@ export async function fetchMySubmission(roundId: string, memberId: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("match_round_submissions")
-    .select("*")
+    .select("id, updated_at, cancelled_at, cancelled_by_staff, game_type_pref, gender_pref, availability, interest_tags, social_style, message, custom_answers")
     .eq("round_id", roundId)
     .eq("member_id", memberId)
     .maybeSingle()

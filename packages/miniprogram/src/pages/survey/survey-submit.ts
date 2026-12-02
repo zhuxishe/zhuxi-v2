@@ -25,6 +25,11 @@ export function getMiniSurveyRoundError(
 }
 
 export function miniSurveySubmitError(message?: string) {
+  if (message?.includes('ROUND_REGISTRATION_FROZEN')) return '本轮已进入匹配流程，目前无法重新报名'
+  if (message?.includes('MATCHING_SUBMISSION_CHANGED') || message?.includes('REGISTRATION_STATE_CHANGED') || message?.includes('REGISTRATION_CANCEL_UNAVAILABLE')) return '报名状态已变更，请重新打开问卷核对后提交'
+  if (message?.includes('MATCHING_PROFILE_INCOMPLETE')) return '请先在网页版补全匹配资料，再重新报名'
+  if (message?.includes('REGISTRATION_REVIEW_REQUIRED')) return '请先在网页版完成待提交的活动评价'
+  if (message?.includes('TEST_ROUND_MEMBER_NOT_ALLOWED')) return '你目前无法参加本轮活动'
   if (message?.includes('ROUND_REGISTRATION_FULL')) return '报名人数已满，当前输入仍保留'
   if (message?.includes('ROUND_CONFIG_CHANGED')) return '问卷已更新，请重新核对；当前输入仍保留'
   if (message?.includes('ROUND_CLOSED') || message?.includes('row-level security')) return '本期已截止或暂不可提交；当前输入仍保留'

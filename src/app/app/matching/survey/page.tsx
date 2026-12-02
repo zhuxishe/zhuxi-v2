@@ -8,7 +8,8 @@ import { getSurveyWindowState } from "@/lib/matching/survey-window"
 import { fetchPlayerRound } from "@/lib/queries/player-rounds"
 import { getRoundPurpose, normalizeRoundConfig } from "@/lib/matching/round-config"
 import { participationRecordHref } from "@/lib/matching/participation-display"
-import type { RoundRecord } from "@/types/matching-round"
+import type { PlayerCapacityRound } from "@/lib/matching/registration-capacity"
+import { isRoundCapacityFull } from "@/lib/matching/registration-capacity"
 import { fetchMyMatchingReadiness } from "@/lib/matching/readiness-server"
 import { getRoundSubmissionAccess } from "@/lib/matching/round-submission-access"
 import { MatchingCompletionRetry } from "@/components/player/MatchingCompletionRetry"
@@ -46,7 +47,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
       {error === "roundParticipationCheckFailed" && <div className="mt-4"><MatchingCompletionRetry label={tCommon("retry")} /></div>}
     </div>
   }
-  let round: RoundRecord | null
+  let round: PlayerCapacityRound | null
   try { round = params.round ? await fetchPlayerRound(params.round) : await fetchOpenRound() }
   catch (error) {
     if (error instanceof Error && error.message === "roundParticipationCheckFailed") return accessNotice("roundParticipationCheckFailed")
@@ -87,7 +88,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     )
   }
 
-  if (getRoundPurpose(round.purpose) === "matching") {
+  const full = isRoundCapacityFull(round.capacity) && (!existing || Boolean(existing.cancelled_at))
+  if (!full && getRoundPurpose(round.purpose) === "matching") {
     let readiness
     try { readiness = await fetchMyMatchingReadiness() }
     catch {
@@ -100,7 +102,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
 
   // Editing an active registration is not a new signup. Rejoining a cancelled
   // registration is, and must use the same check as the first submission.
-  if (getRoundPurpose(round.purpose) !== "announcement" && (!existing || existing.cancelled_at)) {
+  if (!full && getRoundPurpose(round.purpose) !== "announcement" && (!existing || existing.cancelled_at)) {
     let reviewGate
     try {
       reviewGate = await fetchRegistrationReviewGate(round.id)
@@ -127,6 +129,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         purpose={getRoundPurpose(round.purpose)}
         config={normalizeRoundConfig(round.content_config)}
         configRevision={round.config_revision ?? 0}
+        capacity={round.capacity}
         fromParticipation={fromParticipation}
         existing={existing ? {
           id: existing.id,

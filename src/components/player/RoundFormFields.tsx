@@ -16,16 +16,19 @@ interface Props {
   activityEnd: string
   value: SurveyAnswers
   onChange: (value: SurveyAnswers) => void
+  full?: boolean
   registered?: boolean
 }
 
 /** Used by both the player form and the admin's interactive draft preview. */
-export function RoundFormFields({ purpose, config, activityStart, activityEnd, value, onChange, registered = false }: Props) {
+export function RoundFormFields({ purpose, config, activityStart, activityEnd, value, onChange, full = false, registered = false }: Props) {
   const t = useTranslations("survey")
+  const capacityT = useTranslations("roundCapacity")
   const locale = useLocale()
   if (purpose === "announcement") return null
   return (
     <div className="space-y-6">
+      {full && purpose === "matching" && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{capacityT("matchingFullHint")}</p>}
       {purpose === "matching" ? <>
         <SurveyPreferences config={config} value={value} onChange={onChange} />
         <section className="space-y-3">
@@ -36,7 +39,7 @@ export function RoundFormFields({ purpose, config, activityStart, activityEnd, v
         </section>
         <SurveyOptionalFields config={config} value={value} onChange={onChange} />
       </> : registered ? <RegistrationStatus editable={config.questions.length > 0} />
-        : <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t("registration.confirmHint")}</p>}
+        : <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{full ? capacityT("fullHint") : t("registration.confirmHint")}</p>}
       {config.questions.map((question) => (
         <RoundCustomQuestion key={question.id} question={question} value={value.customAnswers[question.id]}
           onChange={(answer) => onChange({ ...value, customAnswers: { ...value.customAnswers, [question.id]: answer } })} />

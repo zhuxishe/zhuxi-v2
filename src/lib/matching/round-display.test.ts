@@ -41,6 +41,13 @@ describe("matching management player entry display", () => {
     expect(entries.map((entry) => entry.id)).toEqual(["submitted", "notice", "registration"])
   })
 
+  it("prioritizes an available round but keeps access to a full round when it is the only choice", () => {
+    const full = { ...round, id: "full", capacity: { limit: 1, count: 1, isRegistered: false } }
+    const last = { ...round, id: "last", capacity: { limit: 1, count: 0, isRegistered: false } }
+    expect(selectHomeRound([full, last], [])?.id).toBe("last")
+    expect(selectHomeRound([full], [])?.id).toBe("full")
+  })
+
   it("selects the soonest deadline within each priority and handles empty lists", () => {
     expect(selectHomeRound([{ ...round, id: "later", survey_end: "2026-10-01T00:00:00Z" }, round], [])?.id).toBe("round")
     expect(selectHomeRound([], [])).toBeNull()

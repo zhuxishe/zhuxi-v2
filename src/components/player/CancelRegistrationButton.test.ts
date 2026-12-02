@@ -43,6 +43,11 @@ describe("registration cancellation confirmation", () => {
     mocks.cancel.mockResolvedValue({ success: true }); mocks.hasError.mockReturnValue(true)
   })
 
+  it("explains that cancelling releases the seat only when an actual limit is active", () => {
+    expect(find(render({ limited: true }), (props) => props.children === "limitedCancelDescription")).toBeDefined()
+    expect(find(render(), (props) => props.children === "cancelDescription")).toBeDefined()
+  })
+
   it("opens a confirmation and lets the member keep their signup without sending a request", async () => {
     expect(dialog().open).toBe(false)
     await button("cancelRegistration").onClick()

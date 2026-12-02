@@ -1466,6 +1466,26 @@
     "stepInterests": "兴趣爱好",
     "stepPersonality": "自我评估"
   },
+  "roundCapacity": {
+    "matchingFullHint": "如果有空位，你可以在截止前继续提交这份问卷。",
+    "rejoinFullHint": "报名已取消，原答案已保留。目前名额已满，如有空位可在截止前重新报名。",
+    "limitedCancelDescription": "取消「{name}」后，你将退出本次报名并释放名额。原答案和取消记录会保留，截止前有空位时可以重新报名。",
+    "recordHint": "你的提交已保存，可在参与记录中查看。",
+    "fullBadge": "报名已满 · {count} / {limit} 人",
+    "last": "仅剩 1 个名额",
+    "remaining": "剩余 {remaining} 个名额",
+    "full": "名额已满",
+    "fullButton": "报名人数已满",
+    "viewDetails": "查看活动详情",
+    "count": "已报名 {count} / {limit} 人",
+    "capacityLabel": "已报名 / 上限",
+    "countValue": "{count} / {limit} 人",
+    "fullHint": "如有人在截止前取消报名，空出的名额会重新开放。",
+    "activityHeading": "活动报名",
+    "registered": "已报名",
+    "submitted": "已提交",
+    "viewRecord": "查看记录"
+  },
   "rounds": {
     "title": "当前活动与匹配",
     "intro": "选择你想了解或参与的一期内容。每项活动分别报名或填写。",

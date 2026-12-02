@@ -18,17 +18,20 @@ let rounds: RoundRecord[]
 let submissions: { round_id: string; member_id: string; cancelled_at?: string | null }[]
 let requests: URL[]
 let unavailable: boolean
+let capacityResponse: Response
 
 describe("player round queries with the real Supabase request builder", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.filter.mockImplementation(async (rounds) => ({ rounds, error: null }))
     rounds = []; submissions = []; requests = []; unavailable = false
+    capacityResponse = Response.json([])
     mocks.client.mockResolvedValue(createClient("https://rounds-test.invalid", "test-key", {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: async (input) => {
         const url = new URL(String(input)); requests.push(url)
         if (unavailable) return new Response(JSON.stringify({ message: "Denied", code: "42501" }), { status: 403 })
+        if (url.pathname.endsWith("/rpc/get_round_registration_capacities")) return capacityResponse.clone()
         const params = url.searchParams
         const data = url.pathname.endsWith("/match_rounds") ? rounds.filter((round) => {
           const status = params.get("status"), start = params.get("survey_start"), end = params.get("survey_end"), selected = params.get("id")
@@ -43,6 +46,22 @@ describe("player round queries with the real Supabase request builder", () => {
         return new Response(JSON.stringify(data), { headers: { "content-type": "application/json" } })
       } },
     }))
+  })
+
+  it("batch loads scoped capacity and personal seat status while leaving unlimited rows unchanged", async () => {
+    rounds = [base, { ...base, id: "unlimited" }]
+    capacityResponse = Response.json([{ round_id: id, capacity: 30, registered_count: 30, is_registered: true }])
+    expect(await fetchPlayerRounds(now)).toEqual([{ ...base, capacity: { limit: 30, count: 30, isRegistered: true } }, rounds[1]])
+    expect(requests.filter((r) => r.pathname.includes("/rpc/"))).toHaveLength(1)
+    expect((await fetchPlayerRound(id))?.capacity?.isRegistered).toBe(true)
+  })
+
+  it("preserves legacy entries only when the capacity RPC is absent", async () => {
+    rounds = [base]
+    capacityResponse = Response.json({ code: "PGRST202", message: "Function get_round_registration_capacities is missing" }, { status: 404 })
+    expect(await fetchPlayerRound(id)).toEqual(base)
+    capacityResponse = Response.json({ code: "42501", message: "Permission denied" }, { status: 403 })
+    await expect(fetchPlayerRound(id)).rejects.toThrow("registration capacities")
   })
 
   it("includes all three open purposes while excluding future, expired and closed entries before limiting", async () => {

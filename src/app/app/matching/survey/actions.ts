@@ -107,6 +107,7 @@ export async function submitSurvey(input: SubmitSurveyInput): Promise<SurveySubm
   })
 
   if (error) {
+    if (error.message?.includes("ROUND_REGISTRATION_FULL")) return { error: "roundRegistrationFull" }
     console.error("[submitSurvey] save", error)
     if (error.message?.includes("REGISTRATION_REVIEW_REQUIRED")) {
       // Re-read current obligations rather than trusting stale preflight data.

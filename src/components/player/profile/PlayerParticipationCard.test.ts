@@ -26,6 +26,24 @@ const record: PlayerParticipationDetail = {
 describe("participation record controls", () => {
   beforeEach(() => { mocks.state = "open" })
 
+  it("shows the original cancelled record and explains that rejoining requires a vacancy", () => {
+    const initialNow = "2026-09-29T12:00:00Z"
+    const round = { ...record.round, capacity: { limit: 30, count: 30, isRegistered: false } }
+    const cancelledAt = initialNow
+    const card = renderToStaticMarkup(createElement(PlayerParticipationCard, { record: { ...record, cancelled_at: cancelledAt, round }, initialNow }))
+    expect(card).toContain("viewRecord")
+    expect(card).toContain("fullButton")
+    expect(card).not.toContain(">reregister<")
+    const details = renderToStaticMarkup(createElement(ParticipationRecordActions, { round, initialNow, updatedAt: null, cancelledAt }))
+    expect(details).toContain("rejoinFullHint")
+    expect(details).toContain("viewDetails")
+    expect(details).not.toContain(">reregister<")
+    expect(details).toContain('href="/app/matching/survey?round=round&amp;from=participation"')
+    const active = renderToStaticMarkup(createElement(ParticipationRecordActions, { round: { ...round, capacity: { ...round.capacity, isRegistered: true } }, initialNow, updatedAt: null }))
+    expect(active).toContain("cancelRegistration")
+    expect(active).not.toContain("rejoinFullHint")
+  })
+
   it("keeps a permanent record link and offers a separate edit action only during collection", () => {
     const withQuestions = { ...record, round: { ...record.round, content_config: { questions: [{ id: "note", type: "text", label: { zh: "备注" } }] } } }
     const open = renderToStaticMarkup(createElement(PlayerParticipationCard, { record: withQuestions, initialNow: "2026-09-29T12:00:00Z" }))

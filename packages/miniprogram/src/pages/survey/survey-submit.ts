@@ -25,6 +25,7 @@ export function getMiniSurveyRoundError(
 }
 
 export function miniSurveySubmitError(message?: string) {
+  if (message?.includes('ROUND_REGISTRATION_FULL')) return '报名人数已满，当前输入仍保留'
   if (message?.includes('ROUND_CONFIG_CHANGED')) return '问卷已更新，请重新核对；当前输入仍保留'
   if (message?.includes('ROUND_CLOSED') || message?.includes('row-level security')) return '本期已截止或暂不可提交；当前输入仍保留'
   return message || '提交失败'

@@ -68,6 +68,7 @@ export default async function PlayerMatchesPage() {
               round={{
                 id: round.id,
                 title: roundDisplayName(round, locale),
+                capacity: round.capacity,
                 status: round.status,
                 survey_start: round.survey_start,
                 survey_end: round.survey_end,

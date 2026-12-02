@@ -25,6 +25,9 @@ describe("personal participation queries", () => {
       global: { fetch: async (input) => {
         const url = new URL(String(input)); requests.push(url)
         if (denied) return new Response(JSON.stringify({ message: "Denied", code: "42501" }), { status: 403 })
+        if (url.pathname.endsWith("/rpc/get_round_registration_capacities")) return Response.json([
+          { round_id: roundId, capacity: 30, registered_count: 30, is_registered: !records[0]?.cancelled_at },
+        ])
         const params = url.searchParams
         const data = records.filter((record) => `eq.${record.member_id}` === params.get("member_id")
           && (params.get("round.deleted_at") !== "is.null" || !record.round.deleted_at)
@@ -48,6 +51,16 @@ describe("personal participation queries", () => {
     expect((await fetchPlayerParticipationDetail("member", roundId))?.custom_answers).toEqual({ food: "veg" })
     expect(requests.every((request) => request.searchParams.get("select")?.includes("cancelled_at"))).toBe(true)
     expect(requests.every((request) => !request.searchParams.has("cancelled_at"))).toBe(true)
+  })
+
+  it("loads current availability for a cancelled player's history and detail, keeping their saved answers", async () => {
+    const now = Date.now()
+    records = [{ ...base, cancelled_at: new Date(now - 30_000).toISOString(), custom_answers: { food: "veg" }, round: {
+      ...base.round, status: "open", survey_start: new Date(now - 60_000).toISOString(), survey_end: new Date(now + 60_000).toISOString(),
+    } }]
+    const expected = { count: 30, limit: 30, isRegistered: false }
+    expect((await fetchPlayerParticipationRecords("member"))[0].round.capacity).toEqual(expected)
+    expect(await fetchPlayerParticipationDetail("member", roundId)).toMatchObject({ custom_answers: { food: "veg" }, round: { capacity: expected } })
   })
 
   it("loads records beyond one response page without truncating older history", async () => {

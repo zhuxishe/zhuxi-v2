@@ -1,3 +1,5 @@
+import { getSurveyWindowState } from "@/lib/matching/survey-window"
+import { fetchRoundCapacities } from "./round-capacities"
 import { createClient } from "@/lib/supabase/server"
 import type { PlayerParticipationRecord, PlayerParticipationDetail } from "@/types/player-participation"
 
@@ -17,7 +19,13 @@ export async function fetchPlayerParticipationRecords(memberId: string): Promise
       .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1)
     if (error) throw new Error("Unable to load your participation records")
-    records.push(...(data ?? []))
+    const page = data ?? []
+    const rejoinable = page.filter(({ cancelled_at, round }) => cancelled_at && round.purpose === "registration" && getSurveyWindowState(round) === "open")
+    const capacities = await fetchRoundCapacities(rejoinable.map(({ round }) => round.id), db)
+    records.push(...page.map((record) => {
+      const capacity = capacities.get(record.round.id)
+      return capacity ? { ...record, round: { ...record.round, capacity } } : record
+    }))
     if (!data || data.length < PAGE_SIZE) return records
   }
 }
@@ -33,5 +41,7 @@ export async function fetchPlayerParticipationDetail(memberId: string, roundId: 
     .is("round.deleted_at", null)
     .maybeSingle()
   if (error) throw new Error("Unable to load your participation record")
-  return data
+  if (!data || data.round.purpose !== "registration" || getSurveyWindowState(data.round) !== "open") return data
+  const capacity = (await fetchRoundCapacities([roundId], db)).get(roundId)
+  return capacity ? { ...data, round: { ...data.round, capacity } } : data
 }

@@ -1,6 +1,7 @@
 import { supabaseQuery } from './supabase'
 import { MiniOpenRound } from './round-state'
 import { selectCompatibleMiniRound } from './round-compatibility'
+import { fetchMiniRoundCapacity } from './round-capacity'
 
 export async function fetchMiniOpenRound(now = new Date()): Promise<MiniOpenRound | null> {
   for (let offset = 0; ; offset += 100) {
@@ -20,14 +21,14 @@ export async function loadMiniRoundState(memberId: string) {
   const openRound = await fetchMiniOpenRound()
   if (!openRound) return { openRound: null, hasSubmission: false }
 
-  const submissions = await supabaseQuery<any[]>('match_round_submissions', {
+  const [capacity, submissions] = await Promise.all([fetchMiniRoundCapacity(openRound.id), supabaseQuery<{ id: string }[]>('match_round_submissions', {
     select: 'id',
     round_id: `eq.${openRound.id}`,
     member_id: `eq.${memberId}`,
-  })
+  })])
 
   return {
-    openRound,
+    openRound: { ...openRound, registrationCapacity: capacity },
     hasSubmission: !!submissions?.length,
   }
 }

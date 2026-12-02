@@ -1,4 +1,6 @@
 import { unstable_rethrow } from "next/navigation"
+import { isRoundCapacityFull, type RoundRegistrationCapacity } from "@/lib/matching/registration-capacity"
+import { participationRecordHref } from "@/lib/matching/participation-display"
 import { roundHref } from "@/lib/matching/round-display"
 import { getRoundSubmissionAccess } from "@/lib/matching/round-submission-access"
 import { getSurveyWindowState } from "@/lib/matching/survey-window"
@@ -12,7 +14,8 @@ type RegistrationActivity = Pick<LargeActivitySummary,
 
 type RegistrationDisplay = {
   source: "manual" | "round"
-  status: LargeActivityRegistrationStatus
+  status: LargeActivityRegistrationStatus | "full" | "registered" | "submitted"
+  capacity?: RoundRegistrationCapacity
   href: string | null
   deadline: string | null
 }
@@ -60,8 +63,19 @@ export async function resolveLargeActivityRegistration(
     const window = getSurveyWindowState(round, now)
     if (window === "invalid") return CLOSED_ROUND
 
+    const capacity = round.capacity
+    if (window === "open" && capacity) {
+      if (capacity.isRegistered) return {
+        source: "round", status: round.purpose === "registration" ? "registered" : "submitted",
+        href: participationRecordHref(round.id), deadline: round.survey_end, capacity,
+      }
+      if (isRoundCapacityFull(capacity)) return {
+        source: "round", status: "full", href: null, deadline: round.survey_end, capacity,
+      }
+    }
     return {
       source: "round",
+      ...(window === "open" && capacity ? { capacity } : {}),
       status: ROUND_WINDOW_STATUS[window],
       href: window === "open" ? roundHref(round.id) : null,
       deadline: round.survey_end,

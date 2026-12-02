@@ -4,6 +4,7 @@ import { MatchingSurveyLink as Link } from "@/components/player/MatchingSurveyLi
 import { CalendarDays, ChevronRight, ClipboardCheck, MapPin, Pencil } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import type { PlayerParticipationRecord } from "@/types/player-participation"
+import { isRoundCapacityFull } from "@/lib/matching/registration-capacity"
 import { getRoundPurpose, localizeRoundText, normalizeRoundConfig } from "@/lib/matching/round-config"
 import { roundDisplayName } from "@/lib/matching/round-display"
 import { canEditParticipation, canReregisterParticipation, isRegistrationCancelled, participationEditHref, participationRecordHref, participationStatus } from "@/lib/matching/participation-display"
@@ -15,12 +16,14 @@ import { ActivityReviewEntry } from "../activity-reviews/ActivityReviewEntry"
 
 export function PlayerParticipationCard({ record, initialNow, reviewRound }: { record: PlayerParticipationRecord; initialNow: string; reviewRound?: ActivityReviewRound }) {
   const t = useTranslations("participation")
+  const capT = useTranslations("roundCapacity")
   const locale = useLocale()
   const { round } = record
   const state = useSurveyWindow(round, initialNow)
   const editable = canEditParticipation(round, state, record.cancelled_at)
   const cancelled = isRegistrationCancelled(round, record.cancelled_at)
   const canReregister = canReregisterParticipation(round, state, record.cancelled_at)
+  const full = canReregister && isRoundCapacityFull(round.capacity)
   const purpose = getRoundPurpose(round.purpose)
   const config = normalizeRoundConfig(round.content_config)
   const location = localizeRoundText(config.location, locale)
@@ -46,7 +49,8 @@ export function PlayerParticipationCard({ record, initialNow, reviewRound }: { r
       <Link href={participationRecordHref(round.id)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         {t("viewRecord")}<ChevronRight className="size-3.5" aria-hidden="true" />
       </Link>
-      {(editable || canReregister) && <Link href={participationEditHref(round.id)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+      {full && <span className="px-2 text-xs font-semibold text-muted-foreground">{capT("fullButton")}</span>}
+      {(editable || (canReregister && !full)) && <Link href={participationEditHref(round.id)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
         <Pencil className="size-3" aria-hidden="true" />{t(canReregister ? "reregister" : purpose === "registration" ? "editRegistration" : "editSurvey")}
       </Link>}
     </div>

@@ -6,6 +6,8 @@ import { createRound } from "@/app/admin/matching/rounds/new/actions"
 import { Button } from "@/components/ui/button"
 import type { RoundPurpose } from "@/types"
 import { addCalendarDays } from "@/lib/calendar-date"
+import { RoundCapacityFields } from "./round-content/RoundCapacityFields"
+import { INVALID_CAPACITY, validRoundCapacity } from "@/lib/matching/admin-registration-capacity"
 
 export function RoundCreateForm() {
   const router = useRouter()
@@ -13,6 +15,7 @@ export function RoundCreateForm() {
   const [purpose, setPurpose] = useState<RoundPurpose>("matching")
   const [surveyStart, setSurveyStart] = useState("")
   const [surveyEnd, setSurveyEnd] = useState("")
+  const [capacity, setCapacity] = useState<string | null>(null)
   const [actStart, setActStart] = useState("")
   const [actEnd, setActEnd] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -27,19 +30,22 @@ export function RoundCreateForm() {
   }
 
   async function handleSubmit() {
+    const limit = purpose === "announcement" || capacity === null ? null : Number(capacity)
+    if (!validRoundCapacity(limit)) { setError(INVALID_CAPACITY); return }
     setSubmitting(true)
     setError(null)
-    const res = await createRound({
-      roundName: name,
-      purpose,
-      surveyStart,
-      surveyEnd,
-      activityStart: actStart,
-      activityEnd: actEnd,
-    })
-    setSubmitting(false)
-    if (res.error) { setError(res.error); return }
-    router.replace(`/admin/matching/rounds/${res.roundId}${"contentSupported" in res && res.contentSupported === false ? "" : "/edit"}`)
+    try {
+      const res = await createRound({
+        roundName: name, purpose, surveyStart, surveyEnd,
+        activityStart: actStart, activityEnd: actEnd, capacity: limit,
+      })
+      if (res.error) { setError(res.error); return }
+      router.replace(`/admin/matching/rounds/${res.roundId}${"contentSupported" in res && res.contentSupported === false ? "" : "/edit"}`)
+    } catch {
+      setError("暂时无法确认创建结果，请先返回匹配管理核对。")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -81,6 +87,7 @@ export function RoundCreateForm() {
             />
           </div>
         </div>
+        {purpose !== "announcement" && <RoundCapacityFields value={capacity} onChange={setCapacity} />}
       </div>
 
       <div className="rounded-xl bg-card p-5 ring-1 ring-foreground/10 space-y-4">

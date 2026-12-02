@@ -3193,6 +3193,24 @@ export type Database = {
       }
     }
     Functions: {
+      get_round_registration_capacities: {
+        Args: { p_round_ids: string[] }
+        Returns: { round_id: string; capacity: number; registered_count: number; is_registered: boolean }[]
+      }
+      admin_create_capped_round: {
+        Args: { p_round: Json; p_capacity: number }
+        Returns: string
+      }
+      admin_save_round_with_capacity: {
+        Args: {
+          p_round_id: string
+          p_expected_revision: number
+          p_expected_capacity: number | null
+          p_capacity: number | null
+          p_content: Json | null
+        }
+        Returns: number
+      }
       player_get_registration_review_gate: {
         Args: { p_round_id: string }
         Returns: Json

@@ -1,5 +1,6 @@
 "use server"
 
+import { isRoundCapacityFull } from "@/lib/matching/registration-capacity"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchPlayerRound } from "@/lib/queries/player-rounds"
 import { fetchMySubmission, fetchOpenRound } from "@/lib/queries/rounds"
@@ -29,7 +30,7 @@ export async function checkMatchingEntry(roundId?: string): Promise<MatchingEntr
     // The destination displays access errors; never ask an ineligible member
     // to complete more questionnaires before explaining why they cannot join.
     const access = await getRoundSubmissionAccess(round, player.memberId)
-    if (!access.allowed) return { state: "continue" }
+    if (!access.allowed || (isRoundCapacityFull(round.capacity) && !round.capacity?.isRegistered)) return { state: "continue" }
     if (getRoundPurpose(round.purpose) === "matching") {
       const readiness = await fetchMyMatchingReadiness()
       if (readiness.missing.length) return { state: "incomplete", roundId: round.id, missing: readiness.missing }

@@ -5,6 +5,7 @@ import { RoundDetailHeader } from "./RoundDetailHeader"
 import { RoundSubmissionRecords } from "./RoundSubmissionRecords"
 import { RoundQuestionEditor } from "./RoundQuestionEditor"
 import { RoundBasicFields } from "./RoundBasicFields"
+import { RoundCapacityFields } from "./RoundCapacityFields"
 import { normalizeRoundConfig } from "@/lib/matching/round-config"
 
 const round = { id: "test", round_name: "秋季迎新派对", status: "closed", survey_start: "2026-09-01T00:00:00Z", survey_end: "2026-09-29T00:00:00Z", activity_start: "2026-10-10", activity_end: "2026-10-10" }
@@ -12,6 +13,16 @@ const noop = () => {}
 const config = normalizeRoundConfig({ questions: [{ id: "q1", type: "text", label: { zh: "备注", ja: "" }, required: false, options: [] }] })
 
 describe("round administration purpose boundaries", () => {
+  it("shows a default-off switch, a positive numerical limit when enabled, and no switch for notices", () => {
+    const fields = (purpose: "registration" | "announcement", value: string | null) => renderToStaticMarkup(createElement(RoundBasicFields, {
+      draft: { roundName: "活动", purpose, surveyStart: "", surveyEnd: "", activityStart: "", activityEnd: "", contentConfig: config },
+      locked: true, onChange: noop,
+    }, createElement(RoundCapacityFields, { value, onChange: noop })))
+    expect(fields("registration", null)).toContain('aria-checked="false"')
+    expect(fields("registration", null)).not.toContain('type="number"')
+    expect(fields("registration", "30")).toMatch(/type="number"[^>]+min="1"[^>]+value="30"/)
+    expect(fields("announcement", "30")).not.toContain('role="switch"')
+  })
   it("only offers matching controls for matching rounds", () => {
     const render = (purpose: string) => renderToStaticMarkup(createElement(RoundDetailHeader, { round: { ...round, purpose }, windowState: "closed", loading: false, count: 2, matchingReason: "重新运行检查", onOpen: noop, onClose: noop, onMatch: noop }))
     expect(render("matching")).toContain("运行匹配")

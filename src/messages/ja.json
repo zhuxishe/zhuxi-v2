@@ -1466,6 +1466,26 @@
     "stepPersonality": "自己評価",
     "successDescription": "ご記入ありがとうございます。面接の日程が決まり次第ご連絡いたします。"
   },
+  "roundCapacity": {
+    "matchingFullHint": "空きが出た場合は、締切前にこのアンケートを提出できます。",
+    "rejoinFullHint": "申込は取り消されました。回答内容は保存されています。現在は満員ですが、締切前に空きが出た場合は再度申し込めます。",
+    "limitedCancelDescription": "「{name}」の申込を取り消すと、参加枠が解放されます。回答内容と取消の記録は保存され、締切前に空きがあれば再度申し込めます。",
+    "recordHint": "提出内容は参加履歴で確認できます。",
+    "fullBadge": "満員 · {count} / {limit} 人",
+    "last": "残り 1 枠",
+    "remaining": "残り {remaining} 枠",
+    "full": "満員",
+    "fullButton": "定員に達しました",
+    "viewDetails": "活動の詳細を見る",
+    "count": "申込済み {count} / {limit} 人",
+    "capacityLabel": "申込済み / 定員",
+    "countValue": "{count} / {limit} 人",
+    "fullHint": "締切前にキャンセルが出ると、再びお申し込みいただけます。",
+    "activityHeading": "参加申込",
+    "registered": "申込済み",
+    "submitted": "提出済み",
+    "viewRecord": "記録を見る"
+  },
   "rounds": {
     "title": "開催情報とマッチング",
     "intro": "参加・閲覧したい募集を選んでください。各募集への申込み・回答は個別に行います。",

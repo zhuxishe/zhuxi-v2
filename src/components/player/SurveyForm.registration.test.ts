@@ -60,6 +60,33 @@ describe("editing an existing activity registration", () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it("keeps the last seat available to a new player and retains their answers when another submission wins it", async () => {
+    const props = { existing: null, capacity: { limit: 30, count: 29, isRegistered: false } }
+    fields(render(props)).onChange({ ...fields(render(props)).value, customAnswers: { note: "保留回答", choices: ["a"] } })
+    expect(bar(render(props)).disabled).toBe(false)
+    mocks.submit.mockResolvedValue({ error: "roundRegistrationFull" })
+    await bar(render(props)).onSubmit()
+    const full = render(props)
+    expect(bar(full)).toMatchObject({ disabled: true, label: "fullButton" })
+    expect(fields(full).value.customAnswers.note).toBe("保留回答")
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it("gives an existing seat holder their normal edit and cancel actions even when full", async () => {
+    const props = { capacity: { limit: 1, count: 1, isRegistered: true } }
+    edit()
+    expect(bar(render(props))).toMatchObject({ disabled: false, label: "registration.update" })
+    expect(cancel(render(props)).disabled).toBe(false)
+  })
+
+  it("requires a free seat to rejoin after cancellation", async () => {
+    const props = { existing: { ...existing, cancelled_at: "2026-09-29T00:59:00Z" }, capacity: { limit: 1, count: 1, isRegistered: false } }
+    const actions = bar(render(props))
+    expect(actions).toMatchObject({ disabled: true, label: "fullButton" })
+    await actions.onSubmit()
+    expect(mocks.submit).not.toHaveBeenCalled()
+  })
+
   it("hides submission for an active registration with no questions while preserving cancellation", async () => {
     const tree = render({ config: normalizeRoundConfig(undefined), existing: { ...existing, custom_answers: {} } })
     const actions = bar(tree)

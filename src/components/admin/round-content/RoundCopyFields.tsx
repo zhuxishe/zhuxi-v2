@@ -36,7 +36,7 @@ export function RoundCopyFields({ config, locale, purpose, roundName, onChange }
           <RoundTextField label={label} value={config[key]} locale={locale} maxLength={maxLength} multiline={multiline}
             placeholder={key === "recruitmentCount" ? locale === "ja" ? "例：20名、20〜30名、定員なし" : "例如：20 人、20～30 人或不限" : undefined}
             fallbackText={fallback?.text} fallbackSource={fallback?.source} onChange={(value) => onChange({ ...config, [key]: value })} />
-          {key === "recruitmentCount" && <p className="mt-1 text-xs text-muted-foreground">募集人数用于活动说明；报名开放和截止由轮次时间与状态控制。</p>}
+          {key === "recruitmentCount" && <p className="mt-1 text-xs text-muted-foreground">募集人数用于活动说明。实际报名上限可在「用途与时间」中设置。</p>}
         </div>
       })}
     </section>

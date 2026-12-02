@@ -1,4 +1,5 @@
 import type { RoundRecord } from "@/types/matching-round"
+import { isRoundCapacityFull, type RoundRegistrationCapacity } from "./registration-capacity"
 import { getRoundPurpose, localizeRoundText, normalizeRoundConfig } from "./round-config"
 
 export function roundHref(id: string) {
@@ -19,9 +20,13 @@ export function roundCardCopy(round: RoundRecord, locale: string, defaults: { ti
 }
 
 /** Pending participation comes first, then notices, then already-submitted entries. */
-export function selectHomeRound(rounds: RoundRecord[], submittedIds: string[]) {
+export function selectHomeRound<T extends RoundRecord & { capacity?: RoundRegistrationCapacity }>(rounds: T[], submittedIds: string[]) {
   const submitted = new Set(submittedIds)
-  const priority = (round: RoundRecord) => getRoundPurpose(round.purpose) === "announcement" ? 1 : submitted.has(round.id) ? 2 : 0
+  const priority = (round: T) => {
+    if (getRoundPurpose(round.purpose) === "announcement") return 2
+    if (submitted.has(round.id)) return 3
+    return isRoundCapacityFull(round.capacity) ? 1 : 0
+  }
   return [...rounds].sort((a, b) => priority(a) - priority(b)
     || Date.parse(a.survey_end) - Date.parse(b.survey_end))[0] ?? null
 }

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { normalizeRoundConfig } from "@/lib/matching/round-config"
 import type { RoundContentDraft } from "@/types/matching-round"
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), countFrom: vi.fn(), revalidate: vi.fn(), auth: vi.fn() }))
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: mocks.from }) }))
+const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), countFrom: vi.fn(), revalidate: vi.fn(), auth: vi.fn() }))
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: mocks.from, rpc: mocks.rpc }) }))
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: mocks.countFrom }) }))
 vi.mock("@/lib/auth/admin", () => ({ requireAdmin: mocks.auth }))
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }))
@@ -24,6 +24,40 @@ function count(value: number, error: unknown = null) {
 describe("round content editing", () => {
   beforeEach(() => { vi.resetAllMocks(); vi.useFakeTimers(); vi.setSystemTime("2026-10-10T10:00:00Z"); mocks.auth.mockResolvedValue({ id: "admin" }); count(0) })
   afterEach(() => { vi.useRealTimers() })
+  it("saves a limit by itself without touching the questionnaire or its revision", async () => {
+    mocks.rpc.mockResolvedValue({ data: 3, error: null })
+    expect(await saveRoundContent("round", 3, null, { expected: 20, limit: 30 })).toEqual({ revision: 3 })
+    expect(mocks.rpc).toHaveBeenCalledWith("admin_save_round_with_capacity", {
+      p_round_id: "round", p_expected_revision: 3, p_expected_capacity: 20, p_capacity: 30, p_content: null,
+    })
+    expect(mocks.from).not.toHaveBeenCalled()
+    expect(mocks.countFrom).not.toHaveBeenCalled()
+  })
+  it("rejects invalid limits before writing", async () => {
+    expect((await saveRoundContent("round", 3, null, { expected: null, limit: 0.5 })).error).toContain("整数")
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it("saves mixed edits in one transaction and reports the authoritative minimum when rejected", async () => {
+    mocks.from.mockReturnValueOnce(query(round()))
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "ROUND_CAPACITY_BELOW_COUNT", details: "25" } })
+    const input = { ...draft(), roundName: "新活动名称" }
+    const result = await saveRoundContent("round", 0, input, { expected: 30, limit: 20 })
+    expect(result.error).toContain("已有 25 人报名，上限最低可设为 25 人")
+    expect(mocks.rpc).toHaveBeenCalledWith("admin_save_round_with_capacity", expect.objectContaining({
+      p_expected_capacity: 30, p_capacity: 20, p_content: expect.objectContaining({ round_name: "新活动名称" }),
+    }))
+    expect(mocks.from).toHaveBeenCalledTimes(1)
+    expect(mocks.revalidate).not.toHaveBeenCalled()
+  })
+  it.each([
+    [{ message: "ROUND_CAPACITY_CHANGED" }, "其他管理员"],
+    [{ code: "PGRST202", message: "missing function" }, "数据库升级"],
+  ])("never falls back to a partial save when capacity cannot be changed", async (error, hint) => {
+    mocks.rpc.mockResolvedValue({ data: null, error })
+    expect((await saveRoundContent("round", 0, null, { expected: 30, limit: null })).error).toContain(hint)
+    expect(mocks.from).not.toHaveBeenCalled()
+    expect(mocks.revalidate).not.toHaveBeenCalled()
+  })
   it("reports setup pending without attempting writes on the legacy database", async () => {
     const legacy = { ...round(), config_revision: undefined }; delete legacy.config_revision
     mocks.from.mockReturnValue(query(legacy))

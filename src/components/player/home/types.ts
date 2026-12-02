@@ -1,7 +1,9 @@
+import type { RoundRegistrationCapacity } from "@/lib/matching/registration-capacity"
 import type { SurveyWindow } from "@/lib/matching/survey-window"
 import type { RoundPurpose } from "@/types/matching-round"
 
 export interface PlayerHomeAction {
+  capacityLabel?: string
   eyebrow: string
   title: string
   description: string
@@ -27,6 +29,7 @@ export interface PlayerHomeRoundItem extends SurveyWindow {
   id: string
   title: string
   purpose: RoundPurpose
+  capacity?: RoundRegistrationCapacity
   submitted: boolean
   eventStart: string
   location: string

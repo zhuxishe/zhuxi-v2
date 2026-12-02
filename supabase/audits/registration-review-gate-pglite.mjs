@@ -31,6 +31,7 @@ async function as(n, operation, role = 'authenticated') {
 }
 const call = (actor, name, args = [], role = 'authenticated') => as(actor, async () =>
   (await query(`SELECT public.${name}(${args.map((_, i) => '$' + (i + 1)).join(',')}) AS result`, args))[0].result, role)
+let registrationCapacityFixture
 let passed = 0
 async function ok(name, operation) { await operation(); passed++; console.log('PASS ' + name) }
 async function no(name, operation, message) {
@@ -153,6 +154,9 @@ try {
     if (!people.length) await query(`INSERT INTO matching_publication.roster(publication_id,member_id,result_id,outcome) VALUES($1,$2,NULL,'unmatched')`,[session(n),member(1)])
   }
   // Existing historical, clean draft, and previously-used draft scope.
+  if (process.env.ROUND_REGISTRATION_CAPACITY_FIXTURE === '1') {
+    registrationCapacityFixture = { db, query, read, as, call, signup, createRound, round, member, user }
+  } else {
   await createRound(1,{status:'closed'})
   await signup(1,1);await signup(1,2);await peerSetup(1)
   await createRound(2,{purpose:'matching',status:'matched',config:{},name:'竹溪社11月匹配活动'})
@@ -377,7 +381,9 @@ try {
     await db.exec(read('supabase/audits/registration-review-gate-postflight.sql'))
   })
   console.log(`PASS ${passed} isolated registration review gate checks`)
+  }
 } catch(error) {
   console.error(error.message,error.where??'',error.internalQuery??'')
   process.exitCode=1
-} finally { await db.close() }
+} finally { if (!registrationCapacityFixture) await db.close() }
+export { registrationCapacityFixture }

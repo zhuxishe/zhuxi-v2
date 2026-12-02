@@ -7,10 +7,11 @@ import zh from "@/messages/zh.json"
 import ja from "@/messages/ja.json"
 import { cn } from "@/lib/utils"
 import { RoundPreviewContent } from "./RoundPreviewContent"
+import type { RoundRegistrationCapacity } from "@/lib/matching/registration-capacity"
 
 const SEGMENT = "rounded-md px-3 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-primary"
 
-export function RoundContentPreview({ draft }: { draft: RoundContentDraft }) {
+export function RoundContentPreview({ draft, capacity }: { draft: RoundContentDraft; capacity?: RoundRegistrationCapacity }) {
   const [locale, setLocale] = useState<"zh" | "ja">("zh")
   const [view, setView] = useState<"card" | "form">("form")
   const [viewport, setViewport] = useState<"mobile" | "desktop">("mobile")
@@ -26,7 +27,7 @@ export function RoundContentPreview({ draft }: { draft: RoundContentDraft }) {
     <div className="max-h-[80vh] overflow-auto bg-[#edf1e8] p-4">
       <div className={cn("mx-auto rounded-2xl bg-background p-5 shadow-inner", viewport === "mobile" ? "w-[375px]" : "w-[640px]")}>
         <NextIntlClientProvider locale={locale} messages={locale === "ja" ? ja : zh} timeZone="Asia/Tokyo">
-          <RoundPreviewContent key={`${draft.purpose}:${locale}`} draft={draft} view={view} />
+          <RoundPreviewContent key={`${draft.purpose}:${locale}`} draft={draft} view={view} capacity={capacity} />
         </NextIntlClientProvider>
       </div>
     </div>

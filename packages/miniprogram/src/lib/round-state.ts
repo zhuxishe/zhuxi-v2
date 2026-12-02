@@ -1,3 +1,5 @@
+import type { MiniRoundCapacity } from './round-capacity'
+
 export interface MiniOpenRound {
   id: string
   round_name: string | null
@@ -8,6 +10,7 @@ export interface MiniOpenRound {
   content_config?: unknown
   config_revision?: number
   deleted_at?: string | null
+  registrationCapacity?: MiniRoundCapacity | null
 }
 
 export interface MiniRoundCardState {
@@ -24,11 +27,19 @@ export function buildMiniRoundCardState(
   hasSubmission: boolean
 ): MiniRoundCardState | null {
   if (!openRound) return null
+  const capacity = openRound.registrationCapacity
+  const submitted = capacity?.is_registered ?? hasSubmission
+  let statusText = submitted ? '已提交 — 点击修改' : '未提交 — 点击填写'
+  if (capacity && !submitted) {
+    const remaining = capacity.capacity - capacity.registered_count
+    if (remaining <= 0) statusText = `报名已满 · ${capacity.registered_count}/${capacity.capacity} 人 — 查看详情`
+    if (remaining === 1) statusText = '仅剩 1 个名额 — 点击填写'
+  }
   return {
     title: '当前匹配轮次',
     roundName: openRound.round_name || '匹配进行中',
-    statusText: hasSubmission ? '已提交 — 点击修改' : '未提交 — 点击填写',
-    statusTone: hasSubmission ? 'done' : 'todo',
+    statusText,
+    statusTone: submitted ? 'done' : 'todo',
     deadlineText: openRound.survey_end ? `截止: ${String(openRound.survey_end).slice(0, 10)}` : null,
     canOpenSurvey: true,
   }

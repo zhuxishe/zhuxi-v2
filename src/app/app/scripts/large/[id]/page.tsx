@@ -19,10 +19,11 @@ const REGISTRATION_BUTTON_CLASS = "flex min-h-12 items-center justify-center gap
 
 export default async function LargeActivityDetailPage({ params }: LargeActivityDetailPageProps) {
   const player = await requirePlayer()
-  const [{ id }, locale, t] = await Promise.all([
+  const [{ id }, locale, t, capT] = await Promise.all([
     params,
     getLocale(),
     getTranslations("activity"),
+    getTranslations("roundCapacity"),
   ])
   const now = new Date()
   const activity = await fetchPlayerLargeActivity(id, locale, now)
@@ -32,7 +33,8 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
     ?? "/images/landing/mobile-redesign/activity-large-bg.webp"
   const badge = getLargeActivityBadge(activity, activity.latestActivityId, now)
   const registration = await resolveLargeActivityRegistration(activity, player.memberId, now)
-  const registrationUrl = activity.status !== "cancelled" && registration.status === "open"
+  const registered = registration.status === "registered" || registration.status === "submitted"
+  const registrationUrl = activity.status !== "cancelled" && (registration.status === "open" || registered)
     ? registration.href
     : null
   const gallery = activity.galleryUrls
@@ -73,7 +75,7 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
         <DetailMeta
           icon={Ticket}
           label={t("registrationStatusLabel")}
-          value={t(`registrationStatuses.${registration.status}`)}
+          value={registration.status === "full" || registration.status === "registered" || registration.status === "submitted" ? capT(registration.status) : t(`registrationStatuses.${registration.status}`)}
         />
         {registration.deadline && (
           <DetailMeta
@@ -81,6 +83,10 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
             label={t("registrationDeadlineLabel")}
             value={formatDeadline(registration.deadline, locale)}
           />
+        )}
+        {registration.capacity && (
+          <DetailMeta icon={Users} label={capT("capacityLabel")}
+            value={capT("countValue", { count: registration.capacity.count, limit: registration.capacity.limit })} />
         )}
       </section>
 
@@ -119,7 +125,7 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
       ) : registrationUrl ? (
         registration.source === "round" ? (
           <MatchingSurveyLink href={registrationUrl} className={REGISTRATION_BUTTON_CLASS}>
-            {t("registerExternal")}
+            {registered ? capT("viewRecord") : t("registerExternal")}
           </MatchingSurveyLink>
         ) : (
           <a href={registrationUrl} target="_blank" rel="noopener noreferrer" className={REGISTRATION_BUTTON_CLASS}>
@@ -129,7 +135,7 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
         )
       ) : (
         <p className="flex min-h-12 items-center justify-center rounded-xl bg-secondary px-4 text-sm font-semibold text-primary" aria-disabled="true">
-          {registration.status === "closed"
+          {registration.status === "full" ? capT("fullButton") : registration.status === "closed"
             ? t("registrationClosed")
             : registration.status === "ended"
               ? t("registrationEnded")

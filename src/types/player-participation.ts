@@ -1,12 +1,12 @@
 import type { Database } from "./database.types"
-import type { RoundRecord } from "./matching-round"
+import type { PlayerCapacityRound } from "@/lib/matching/registration-capacity"
 
 export interface PlayerParticipationRecord {
   id: string
   created_at: string | null
   updated_at: string | null
   cancelled_at?: string | null
-  round: RoundRecord
+  round: PlayerCapacityRound
 }
 
 export type PlayerParticipationDetail = PlayerParticipationRecord & Pick<

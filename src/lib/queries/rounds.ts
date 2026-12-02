@@ -49,6 +49,16 @@ export async function fetchRoundHasSession(roundId: string): Promise<boolean> {
   return Boolean(data)
 }
 
+/** The editor only needs counts to lock the question structure and preview available places. */
+export async function fetchRoundSubmissionCounts(roundId: string) {
+  await requireAdmin()
+  const db = createAdminClient()
+  const count = () => db.from("match_round_submissions").select("id", { count: "exact", head: true }).eq("round_id", roundId)
+  const [all, active] = await Promise.all([count(), count().is("cancelled_at", null)])
+  if (all.error || active.error) throw all.error ?? active.error
+  return { total: all.count ?? 0, active: active.count ?? 0 }
+}
+
 /** 获取某轮次的所有问卷提交 */
 export async function fetchRoundSubmissions(roundId: string) {
   const admin = await requireAdmin()

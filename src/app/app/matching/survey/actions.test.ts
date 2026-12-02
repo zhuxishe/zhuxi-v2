@@ -37,6 +37,13 @@ describe("survey submission availability", () => {
   })
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
+  it.each(["matching", "registration"])("returns a recoverable capacity error when the last %s seat is taken concurrently", async (purpose) => {
+    mocks.from.mockReturnValueOnce(readRound({ ...round, purpose }))
+    mocks.rpc.mockResolvedValue({ error: { message: "ROUND_REGISTRATION_FULL" } })
+    expect(await submitSurvey(input)).toEqual({ error: "roundRegistrationFull" })
+    expect(mocks.revalidate).not.toHaveBeenCalled()
+  })
+
   it.each([
     [{ ...round, status: "closed" }, "surveyClosed"],
     [{ ...round, status: "draft" }, "surveyClosed"],

@@ -15,31 +15,44 @@ import { RoundTextField } from "./RoundTextField"
 import { useUnsavedRoundContent } from "./use-unsaved-round-content"
 import { roundLabelDefaults } from "./round-text-defaults"
 import { RoundDeleteSection } from "./RoundDeleteSection"
+import { RoundCapacityFields } from "./RoundCapacityFields"
+import { INVALID_CAPACITY, validRoundCapacity } from "@/lib/matching/admin-registration-capacity"
 
-interface Props { roundId: string; initial: RoundContentDraft; revision: number; locked: boolean; status: string; canDelete?: boolean; hasMatches?: boolean; adminAccount?: string }
+interface Props { roundId: string; initial: RoundContentDraft; revision: number; locked: boolean; status: string; canDelete?: boolean; hasMatches?: boolean; adminAccount?: string; initialCapacity: number | null; registeredCount: number; capacityError?: string }
 
-export function RoundContentEditor({ roundId, initial, revision: initialRevision, locked, status, canDelete = false, hasMatches = false, adminAccount = "" }: Props) {
+export function RoundContentEditor({ roundId, initial, revision: initialRevision, locked, status, canDelete = false, hasMatches = false, adminAccount = "", initialCapacity, registeredCount, capacityError }: Props) {
   const router = useRouter()
   const [draft, setDraft] = useState(initial)
   const [saved, setSaved] = useState(initial)
+  const [capacityInput, setCapacityInput] = useState<string | null>(initialCapacity?.toString() ?? null)
+  const [savedCapacity, setSavedCapacity] = useState(initialCapacity)
   const [revision, setRevision] = useState(initialRevision)
   const [locale, setLocale] = useState<"zh" | "ja">("zh")
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [pending, startTransition] = useTransition()
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+  const limit = draft.purpose === "announcement" || capacityInput === null ? null : Number(capacityInput)
+  const contentDirty = JSON.stringify(draft) !== JSON.stringify(saved)
+  const capacityDirty = !capacityError && limit !== savedCapacity
+  const dirty = contentDirty || capacityDirty
 
   useUnsavedRoundContent(dirty)
 
   function save(event: React.FormEvent) {
     event.preventDefault()
+    if (capacityDirty && !validRoundCapacity(limit)) { setMessage({ text: INVALID_CAPACITY, error: true }); return }
     startTransition(async () => {
       setMessage(null)
       try {
-        const result = await saveRoundContent(roundId, revision, draft)
+        const result = await saveRoundContent(roundId, revision, contentDirty ? draft : null,
+          capacityDirty ? { expected: savedCapacity, limit } : undefined)
         if (result.error) { setMessage({ text: result.error, error: true }); return }
-        setRevision(result.revision ?? revision + 1)
+        setRevision(result.revision ?? revision)
         setSaved(draft)
-        setMessage({ text: status === "open" ? "已保存，开放期间的玩家页面已更新。" : "已保存。返回详情后可开放本期内容。", error: false })
+        if (capacityDirty) {
+          setSavedCapacity(limit)
+          setCapacityInput(limit?.toString() ?? null)
+        }
+        setMessage({ text: !contentDirty ? "已保存报名人数限制。" : status === "open" ? "已保存，开放期间的玩家页面已更新。" : "已保存。返回详情后可开放本期内容。", error: false })
       } catch { setMessage({ text: "保存失败，请稍后重试；当前编辑内容已保留。", error: true }) }
     })
   }
@@ -64,7 +77,9 @@ export function RoundContentEditor({ roundId, initial, revision: initialRevision
         {locked && <p className="mt-2 text-amber-700">{draft.purpose === "registration" ? "本期已有报名，用途和问题结构已锁定。可修改活动时间和文案；如需改变题意或结构，请复制为新一期。" : "本期已有回答或匹配结果，用途、活动时间和问题结构已锁定。可修正文案；如需改变题意或结构，请复制为新一期。"}</p>}
       </div>
       <fieldset disabled={pending} className="space-y-5 disabled:opacity-70">
-        <RoundBasicFields draft={draft} locked={locked} onChange={setDraft} />
+        <RoundBasicFields draft={draft} locked={locked} onChange={setDraft}>
+          <RoundCapacityFields value={capacityInput} onChange={setCapacityInput} error={capacityError} />
+        </RoundBasicFields>
         <div role="group" aria-label="编辑语言" className="flex gap-2">
           <Button type="button" variant={locale === "zh" ? "default" : "outline"} onClick={() => setLocale("zh")}>编辑中文</Button>
           <Button type="button" variant={locale === "ja" ? "default" : "outline"} onClick={() => setLocale("ja")}>编辑日文</Button>
@@ -83,6 +98,7 @@ export function RoundContentEditor({ roundId, initial, revision: initialRevision
     </form>
     <RoundDeleteSection roundId={roundId} roundName={saved.roundName.trim()} revision={revision} canDelete={canDelete} adminAccount={adminAccount} hasMatches={hasMatches || status === "matched"} busy={pending || dirty} />
     </div>
-    <div className="min-w-0 xl:sticky xl:top-6"><RoundContentPreview draft={draft} /></div>
+    <div className="min-w-0 xl:sticky xl:top-6"><RoundContentPreview draft={draft}
+      capacity={!capacityError && limit !== null && validRoundCapacity(limit) ? { limit, count: registeredCount, isRegistered: false } : undefined} /></div>
   </div>
 }

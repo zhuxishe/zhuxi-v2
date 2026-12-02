@@ -5,6 +5,8 @@ import { getPlayerLoginPath } from "@/lib/auth/player-login-path"
 import { resolvePlayerRoute } from "@/lib/auth/routing"
 import { fetchPlayerRounds, fetchSubmittedRoundIds } from "@/lib/queries/player-rounds"
 import { getRoundPurpose, localizeRoundText, normalizeRoundConfig } from "@/lib/matching/round-config"
+import { participationRecordHref } from "@/lib/matching/participation-display"
+import { capacityBadgeText, isRoundCapacityFull } from "@/lib/matching/registration-capacity"
 import { roundCardCopy, roundDisplayName, roundHref, selectHomeRound } from "@/lib/matching/round-display"
 import { fetchMyProfileSummary } from "@/lib/profile/queries"
 import { fetchPlayerActivityHub } from "@/lib/player-activity/queries"
@@ -39,10 +41,11 @@ export default async function PlayerHomePage() {
 
   const approvedPlayer = player!
   const locale = await getLocale()
-  const [t, profileT, roundT, profile, rounds, activityData, announcements, reviewRounds] = await Promise.all([
+  const [t, profileT, roundT, capT, profile, rounds, activityData, announcements, reviewRounds] = await Promise.all([
     getTranslations("playerHome"),
     getTranslations("profile"),
     getTranslations("rounds"),
+    getTranslations("roundCapacity"),
     fetchMyProfileSummary(),
     fetchPlayerRounds(),
     fetchPlayerActivityHub(locale, new Date(), { largeLimit: 200 }),
@@ -66,6 +69,26 @@ export default async function PlayerHomePage() {
   const pendingReviewHref = "/app/matches#participation"
   const recruitingActivities = activityData.largeActivities.filter((activity) => isUpcomingLargeActivity(activity)).slice(0, 3)
   const priorityActivityId = recruitingActivities[0]?.id ?? null
+  let surveyAction: PlayerHomeAction | null = null
+  if (openRound && (!hasSubmitted || openRound.capacity)) {
+    surveyAction = {
+      ...roundCardCopy(openRound, locale, surveyCopy),
+      href: roundHref(openRound.id),
+      eyebrow: t("action.eyebrow"),
+      capacityLabel: capacityBadgeText(openRound.capacity, capT),
+    }
+    if (hasSubmitted) {
+      surveyAction.eyebrow = capT(purpose === "matching" ? "submitted" : "registered")
+      surveyAction.title = roundDisplayName(openRound, locale)
+      surveyAction.description = capT("recordHint")
+      surveyAction.href = participationRecordHref(openRound.id)
+      surveyAction.cta = capT("viewRecord")
+      surveyAction.capacityLabel = undefined
+    } else if (isRoundCapacityFull(openRound.capacity)) {
+      surveyAction.eyebrow = roundT(`purpose.${purpose}`)
+      surveyAction.cta = capT("viewDetails")
+    }
+  }
   const actionInput = {
     labels: {
       eyebrow: t("action.eyebrow"),
@@ -74,7 +97,6 @@ export default async function PlayerHomePage() {
         description: reviewCopy.homeDescription,
         cta: reviewCopy.homeCta,
       },
-      survey: openRound ? roundCardCopy(openRound, locale, surveyCopy) : surveyCopy,
       profile: {
         title: t("action.profile.title"),
         description: t("action.profile.description"),
@@ -93,15 +115,13 @@ export default async function PlayerHomePage() {
     },
     pendingReviewCount,
     pendingReviewHref,
-    openRound: Boolean(openRound),
-    surveyHref: openRound ? roundHref(openRound.id) : "/app/matching/survey",
-    hasSubmitted,
+    surveyAction,
     profile,
     featuredId: priorityActivityId,
     fallbackScriptId: activityData.socialScripts[0]?.id ?? null,
   }
   const action = resolvePrimaryAction(actionInput)
-  const fallbackAction = resolvePrimaryAction({ ...actionInput, openRound: false })
+  const fallbackAction = resolvePrimaryAction({ ...actionInput, surveyAction: null })
   const featured = recruitingActivities.find((activity) => action.href !== `/app/scripts/large/${activity.id}`) ?? null
   const displayName = profile.nickname || approvedPlayer.name || profile.fullName
 
@@ -135,6 +155,7 @@ export default async function PlayerHomePage() {
               survey_start: round.survey_start,
               survey_end: round.survey_end,
               submitted: submittedIds.includes(round.id),
+              capacity: round.capacity,
               eventStart: config.eventStart,
               location: localizeRoundText(config.location, locale),
             }
@@ -255,9 +276,7 @@ function resolvePrimaryAction({
   labels,
   pendingReviewCount,
   pendingReviewHref,
-  openRound,
-  surveyHref,
-  hasSubmitted,
+  surveyAction,
   profile,
   featuredId,
   fallbackScriptId,
@@ -265,16 +284,13 @@ function resolvePrimaryAction({
   labels: {
     eyebrow: string
     review: ActionCopy
-    survey: ActionCopy
     profile: ActionCopy
     activity: ActionCopy
     explore: ActionCopy
   }
   pendingReviewCount: number
   pendingReviewHref: string
-  openRound: boolean
-  surveyHref: string
-  hasSubmitted: boolean
+  surveyAction: PlayerHomeAction | null
   profile: Awaited<ReturnType<typeof fetchMyProfileSummary>>
   featuredId: string | null
   fallbackScriptId: string | null
@@ -286,13 +302,7 @@ function resolvePrimaryAction({
     href: pendingReviewHref,
     cta: labels.review.cta,
   }
-  if (openRound && !hasSubmitted) return {
-    eyebrow: labels.eyebrow,
-    title: labels.survey.title,
-    description: labels.survey.description,
-    href: surveyHref,
-    cta: labels.survey.cta,
-  }
+  if (surveyAction) return surveyAction
   const incomplete = resolveIncompleteProfile(profile)
   if (incomplete) return {
     eyebrow: labels.eyebrow,

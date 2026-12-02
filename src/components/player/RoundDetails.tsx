@@ -10,12 +10,14 @@ interface Props {
   purpose: RoundPurpose
   config: RoundContentConfig
   surveyEnd: string
+  full?: boolean
   showFormHeading?: boolean
 }
 
 /** Plain text content deliberately avoids treating administrator text as HTML. */
-export function RoundDetails({ roundName, purpose, config, surveyEnd, showFormHeading = true }: Props) {
+export function RoundDetails({ roundName, purpose, config, surveyEnd, full = false, showFormHeading = true }: Props) {
   const t = useTranslations("survey")
+  const capT = useTranslations("roundCapacity")
   const locale = useLocale()
   const introduction = localizeRoundText(config.introduction, locale)
   const details = (["location", "recruitmentCount", "fee", "notice"] as const)
@@ -25,7 +27,7 @@ export function RoundDetails({ roundName, purpose, config, surveyEnd, showFormHe
       <div className="text-center">
         <h1 className="heading-display break-words text-xl">{locale === "ja" && config.titleJa.trim() ? config.titleJa : roundName}</h1>
         {showFormHeading && purpose !== "announcement" && <p className="mt-1.5 text-xs tracking-wide text-muted-foreground">
-          {purpose === "matching" ? t("heading") : t("registration.heading")}
+          {purpose === "matching" ? t("heading") : full ? capT("activityHeading") : t("registration.heading")}
         </p>}
         <p className="mt-2 text-xs text-muted-foreground">
           {t(purpose === "announcement" ? "displayUntil" : "deadline", { time: formatSurveyTime(surveyEnd, locale) })}

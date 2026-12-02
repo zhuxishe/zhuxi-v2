@@ -13,14 +13,16 @@ interface Props {
   roundName: string
   expectedUpdatedAt: string | null
   disabled?: boolean
+  limited?: boolean
   returnToRecord?: boolean
   onBusyChange?: (busy: boolean) => void
 }
 
-export function CancelRegistrationButton({ roundId, roundName, expectedUpdatedAt, disabled = false,
+export function CancelRegistrationButton({ roundId, roundName, expectedUpdatedAt, limited = false, disabled = false,
   returnToRecord = false, onBusyChange }: Props) {
   const router = useRouter()
   const t = useTranslations("participation")
+  const capT = useTranslations("roundCapacity")
   const errors = useTranslations("errors")
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,7 +63,7 @@ export function CancelRegistrationButton({ roundId, roundName, expectedUpdatedAt
     <Dialog open={open} onOpenChange={(value) => { if (!inFlight.current) setOpen(value) }}>
       <DialogContent showCloseButton={!busy} className="rounded-2xl p-6">
         <DialogTitle className="pr-6 text-lg font-semibold">{t("cancelTitle")}</DialogTitle>
-        <DialogDescription className="break-words leading-6">{t("cancelDescription", { name: roundName })}</DialogDescription>
+        <DialogDescription className="break-words leading-6">{limited ? capT("limitedCancelDescription", { name: roundName }) : t("cancelDescription", { name: roundName })}</DialogDescription>
         {error && <p role="alert" className="text-sm leading-6 text-destructive">{error}</p>}
         <div className="mt-2 grid grid-cols-2 gap-3">
           <Button variant="outline" disabled={busy} onClick={() => setOpen(false)} className="h-auto min-h-12 whitespace-normal rounded-xl px-3 py-3">{t("keepRegistration")}</Button>

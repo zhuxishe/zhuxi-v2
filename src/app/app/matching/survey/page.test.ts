@@ -54,6 +54,16 @@ describe("survey participation navigation", () => {
     expect(hrefs(page)).toEqual(["/app"])
   })
 
+  it("opens a full round's details without asking a new player to complete signup requirements", async () => {
+    mocks.round.mockResolvedValue({ ...round, purpose: "matching", capacity: { limit: 3, count: 3, isRegistered: false } })
+    mocks.submission.mockResolvedValue(null)
+    const page = await SurveyPage({ searchParams: Promise.resolve({ round: roundId }) })
+    expect(nodes(page).some((props) => props.existing === null)).toBe(true)
+    expect(mocks.access).toHaveBeenCalled()
+    expect(mocks.readiness).not.toHaveBeenCalled()
+    expect(mocks.reviews).not.toHaveBeenCalled()
+  })
+
   it("keeps closure and announcement views independent of submission eligibility", async () => {
     mocks.access.mockResolvedValue({ allowed: false, error: "roundParticipationNotAllowed" })
     mocks.round.mockResolvedValue({ ...round, status: "closed" })

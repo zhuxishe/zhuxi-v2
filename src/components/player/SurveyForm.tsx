@@ -10,6 +10,9 @@ import { surveySubmissionError } from "@/lib/matching/survey-window"
 import { useSurveyWindow } from "@/lib/matching/use-survey-window"
 import { registrationAnswersChanged } from "@/lib/matching/registration-answers"
 import type { RoundContentConfig, RoundPurpose, SurveyAnswers } from "@/types/matching-round"
+import { useRoundCapacity } from "@/lib/matching/use-round-capacity"
+import { isRoundCapacityFull, type RoundRegistrationCapacity } from "@/lib/matching/registration-capacity"
+import { RoundCapacitySummary } from "./RoundCapacitySummary"
 import { RoundDetails } from "./RoundDetails"
 import { RoundFormFields } from "./RoundFormFields"
 import { SurveyActionBar } from "./SurveyActionBar"
@@ -32,6 +35,7 @@ interface Props {
   activityEnd: string
   purpose?: RoundPurpose
   config?: RoundContentConfig
+  capacity?: RoundRegistrationCapacity
   configRevision?: number
   fromParticipation?: boolean
   existing?: {
@@ -49,10 +53,11 @@ interface Props {
 }
 
 export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initialNow, activityStart, activityEnd,
-  existing, purpose = "matching", config = normalizeRoundConfig(undefined), configRevision = 0, fromParticipation = false }: Props) {
+  existing, capacity: initialCapacity, purpose = "matching", config = normalizeRoundConfig(undefined), configRevision = 0, fromParticipation = false }: Props) {
   const router = useRouter()
   const locale = useLocale()
   const t = useTranslations("survey")
+  const capT = useTranslations("roundCapacity")
   const tErr = useTranslations("errors")
   const [value, setValue] = useState<SurveyAnswers>({
     gameTypePref: existing?.game_type_pref ?? "都可以", genderPref: existing?.gender_pref ?? "都可以",
@@ -71,6 +76,8 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
   const reviewInFlight = useRef(false)
   const window = { status: "open", survey_start: surveyStart, survey_end: surveyEnd }
   const windowState = useSurveyWindow(window, initialNow)
+  const { capacity, rejectedFull, setRejectedFull } = useRoundCapacity(roundId, initialCapacity, windowState === "open" && purpose !== "announcement")
+  const full = windowState === "open" && (!existing || Boolean(existing.cancelled_at)) && (rejectedFull || isRoundCapacityFull(capacity))
   const unavailable = windowState !== "open" || serverClosed
   const blocked = unavailable || missingProfiles !== null || participationDenied || reviewCheck !== null
   const needsTime = purpose === "matching" && !Object.values(value.availability).some((slots) => slots.length > 0)
@@ -94,7 +101,7 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
   }
 
   async function handleSubmit() {
-    if (inFlight.current || cancelling || blocked || unchanged || purpose === "announcement") return
+    if (inFlight.current || cancelling || blocked || full || unchanged || purpose === "announcement") return
     const windowError = surveySubmissionError(window)
     if (windowError) { setServerClosed(true); setError(tErr(windowError)); return }
     const validated = validateSurveyAnswers(value, purpose, config, activityStart, activityEnd)
@@ -110,6 +117,7 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
         }),
       })
       if (res.error) {
+        if (res.error === "roundRegistrationFull") { setRejectedFull(true); return }
         if (res.error === "registrationReviewRequired" || res.error === "registrationReviewCheckFailed") {
           const blockers = res.reviewBlockers ?? []
           setReviewCheck({ blockers, failed: res.error === "registrationReviewCheckFailed" || blockers.length === 0 })
@@ -142,21 +150,22 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
         onCancel={() => setMissingProfiles(null)}
         onRetry={() => router.refresh()}
         onComplete={() => router.push(buildMatchingCompletionHref({ roundId, fromParticipation }))} />
-      <RoundDetails roundName={roundName} purpose={purpose} config={config} surveyEnd={surveyEnd} showFormHeading={!registered} />
+      <RoundDetails roundName={roundName} purpose={purpose} config={config} surveyEnd={surveyEnd} full={full} showFormHeading={!registered} />
       {purpose !== "announcement" && <>
         <fieldset disabled={blocked || submitting || cancelling} className="space-y-6 disabled:opacity-70">
           <RoundFormFields purpose={purpose} config={config} activityStart={activityStart} activityEnd={activityEnd}
-            value={value} onChange={setValue} registered={registered} />
+            value={value} onChange={setValue} registered={registered} full={full} />
         </fieldset>
-        <SurveyActionBar onSubmit={handleSubmit} disabled={blocked || submitting || cancelling || needsTime || unchanged} submitting={submitting}
+        <SurveyActionBar onSubmit={handleSubmit} disabled={blocked || full || submitting || cancelling || needsTime || unchanged} submitting={submitting}
           hideSubmit={registered && config.questions.length === 0}
+          capacitySummary={capacity && (!rejectedFull || isRoundCapacityFull(capacity)) && <RoundCapacitySummary capacity={capacity} />}
           error={error} notice={unavailable ? t("unavailableWhileFilling") : undefined}
-          hint={!blocked && needsTime ? t("noTimeSlotHint") : undefined}
-          label={submitting ? t("submitting") : existing?.cancelled_at ? t("registration.rejoin") : existing ? t(purpose === "registration" ? "registration.update" : "update")
+          hint={!full && !blocked && needsTime ? t("noTimeSlotHint") : undefined}
+          label={submitting ? t("submitting") : full ? capT("fullButton") : existing?.cancelled_at ? t("registration.rejoin") : existing ? t(purpose === "registration" ? "registration.update" : "update")
             : localizeRoundText(config.labels.submit, locale, t(purpose === "registration" ? "registration.submit" : "submit"))}>
           {purpose === "registration" && existing && !existing.cancelled_at && <CancelRegistrationButton
             roundId={roundId} roundName={roundName} expectedUpdatedAt={existing.updated_at ?? null}
-            disabled={blocked || submitting} returnToRecord onBusyChange={setCancelling} />}
+            limited={Boolean(capacity)} disabled={blocked || submitting} returnToRecord onBusyChange={setCancelling} />}
         </SurveyActionBar>
       </>}
     </div>

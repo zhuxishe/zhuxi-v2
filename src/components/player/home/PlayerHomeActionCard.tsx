@@ -14,7 +14,10 @@ export function PlayerHomeActionCard({ action }: { action: PlayerHomeAction }) {
         className="pointer-events-none absolute -bottom-5 -right-1 w-36 rotate-[-6deg] opacity-20"
       />
       <div className="relative z-10 max-w-[18rem]">
-        <p className="text-xs font-medium tracking-[0.08em] text-white/72">{action.eyebrow}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.08em] text-white/72">
+          <span>{action.eyebrow}</span>
+          {action.capacityLabel && <span className="rounded-full border border-white/40 px-2 py-0.5 font-semibold text-white">{action.capacityLabel}</span>}
+        </div>
         <span className="mt-1.5 block h-0.5 w-5 rounded-full bg-white/85" />
         <h2 className="mt-2.5 text-[1.42rem] font-semibold leading-[1.28] tracking-tight">{action.title}</h2>
         <p className="mt-1 text-[13px] leading-5 text-white/76">{action.description}</p>

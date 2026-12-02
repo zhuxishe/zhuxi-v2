@@ -46,6 +46,19 @@ describe("large activity signup", () => {
     expect(mocks.getRoundSubmissionAccess).toHaveBeenCalledWith(round, "current-player")
   })
 
+  it("shares the round's last seat and then blocks its public signup link", async () => {
+    const capacity = { limit: 30, count: 29, isRegistered: false }
+    mocks.fetchPlayerRound.mockResolvedValue({ ...round, capacity })
+    expect(await resolveLargeActivityRegistration(activity, "self", now)).toMatchObject({ status: "open", capacity })
+    mocks.fetchPlayerRound.mockResolvedValue({ ...round, capacity: { ...capacity, count: 30 } })
+    expect(await resolveLargeActivityRegistration(activity, "self", now)).toMatchObject({ status: "full", href: null })
+  })
+
+  it.each([["registration", "registered"], ["matching", "submitted"]])("takes an existing %s participant to their record even when full", async (purpose, status) => {
+    mocks.fetchPlayerRound.mockResolvedValue({ ...round, purpose, capacity: { limit: 1, count: 1, isRegistered: true } })
+    expect(await resolveLargeActivityRegistration(activity, "self", now)).toMatchObject({ status, href: `/app/matches/rounds/${round.id}` })
+  })
+
   it.each([
     ["2026-11-25T08:59:59+09:00", "coming_soon"],
     ["2026-11-25T18:00:00+09:00", "ended"],

@@ -12,6 +12,7 @@ import { miniSubmissionRevision } from '../../lib/round-compatibility'
 import { SurveyPreferenceCard } from './SurveyPreferenceCard'
 import { SurveyAvailabilityCard } from './SurveyAvailabilityCard'
 import { SurveyMessageCard } from './SurveyMessageCard'
+import { useSurveyCapacity } from './use-survey-capacity'
 import './index.scss'
 
 export default function Survey() {
@@ -28,6 +29,8 @@ export default function Survey() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const { capacity, refresh } = useSurveyCapacity(roundId)
+  const full = !!capacity && !capacity.is_registered && capacity.registered_count >= capacity.capacity
   const days = getNext14Days()
 
   useDidShow(() => { if (requireAuth()) loadData() })
@@ -116,6 +119,7 @@ export default function Survey() {
       setTimeout(() => Taro.redirectTo({ url: '/pages/survey/success' }), 800)
     } catch (err: any) {
       Taro.showToast({ title: miniSurveySubmitError(err.message), icon: 'none' })
+      if (err.message?.includes('ROUND_REGISTRATION_FULL')) void refresh()
     } finally {
       setSubmitting(false)
     }
@@ -139,8 +143,11 @@ export default function Survey() {
       />
       <SurveyAvailabilityCard days={days} availability={availability} onToggleSlot={toggleSlot} />
       <SurveyMessageCard message={message} onInput={setMessage} />
-      <View className="submit-btn" onClick={!submitting ? handleSubmit : undefined}>
-        <Text className="submit-text">{submitting ? '提交中...' : hasExistingSubmission ? '更新问卷' : '提交问卷'}</Text>
+      {capacity && <Text className="capacity-hint">
+        已报名 {capacity.registered_count}/{capacity.capacity} 人{full ? ' · 名额已满' : !capacity.is_registered && capacity.capacity - capacity.registered_count === 1 ? ' · 仅剩 1 个名额' : ''}
+      </Text>}
+      <View className={full ? 'submit-btn full' : 'submit-btn'} onClick={!submitting && !full ? handleSubmit : undefined}>
+        <Text className="submit-text">{full ? '报名人数已满' : submitting ? '提交中...' : hasExistingSubmission ? '更新问卷' : '提交问卷'}</Text>
       </View>
     </View>
   )

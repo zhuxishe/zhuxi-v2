@@ -23,6 +23,7 @@ describe("open round query against the collection window", () => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: async (input, init) => {
         const url = new URL(String(input)); requests.push(url)
+        if (url.pathname.endsWith("/rpc/get_round_registration_capacities")) return Response.json([])
         const params = url.searchParams
         const data = rows.filter((row) => {
           if (params.has("status") && params.get("status") !== `eq.${row.status}`) return false
@@ -92,7 +93,7 @@ describe("open round query against the collection window", () => {
     expect((await fetchLatestRound())?.id).toBe("eligible")
     expect((await fetchOpenRound(now))?.id).toBe("eligible")
     await expect(fetchRound("deleted")).rejects.toMatchObject({ code: "PGRST116" })
-    expect(requests.every((request) => request.searchParams.get("deleted_at") === "is.null")).toBe(true)
+    expect(requests.filter((request) => request.pathname.endsWith("/match_rounds")).every((request) => request.searchParams.get("deleted_at") === "is.null")).toBe(true)
   })
 })
 

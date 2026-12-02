@@ -5,6 +5,7 @@ import type { MiniOpenRound } from "../../packages/miniprogram/src/lib/round-sta
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock("../../packages/miniprogram/src/lib/supabase", () => ({ supabaseQuery: query }))
 import { fetchMiniOpenRound } from "../../packages/miniprogram/src/lib/open-round"
+import { fetchMiniRoundCapacity } from "../../packages/miniprogram/src/lib/round-capacity"
 
 const now = new Date("2026-09-29T00:00:00Z")
 const legacy: MiniOpenRound = { id: "matching", round_name: "匹配", status: "open", survey_start: "2026-09-28T00:00:00Z", survey_end: "2026-09-30T00:00:00Z" }
@@ -74,7 +75,15 @@ describe("mini-program matching compatibility", () => {
   })
 
   it("explains database races without resetting form state", () => {
+    expect(miniSurveySubmitError("ROUND_REGISTRATION_FULL")).toContain("报名人数已满，当前输入仍保留")
     expect(miniSurveySubmitError("ROUND_CONFIG_CHANGED")).toContain("当前输入仍保留")
     expect(miniSurveySubmitError("MEMBER_MASTER_SUBMISSION_ROUND_CLOSED")).toContain("当前输入仍保留")
+  })
+
+  it("keeps legacy rounds unlimited on unmigrated servers and propagates other read errors", async () => {
+    query.mockRejectedValueOnce(new Error("Could not find the function public.get_round_registration_capacities(p_round_ids) in the schema cache"))
+    await expect(fetchMiniRoundCapacity("matching")).resolves.toBeNull()
+    query.mockRejectedValueOnce(new Error("Network unavailable"))
+    await expect(fetchMiniRoundCapacity("matching")).rejects.toThrow("Network unavailable")
   })
 })

@@ -28,6 +28,7 @@ import type { RegistrationReviewBlocker } from "@/lib/registration-review-gate/t
 interface Props {
   roundId: string
   roundName: string
+  organizerName?: string | null
   surveyStart: string
   surveyEnd: string
   initialNow: string
@@ -53,7 +54,7 @@ interface Props {
   } | null
 }
 
-export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initialNow, activityStart, activityEnd,
+export function SurveyForm({ roundId, roundName, organizerName, surveyStart, surveyEnd, initialNow, activityStart, activityEnd,
   existing, capacity: initialCapacity, purpose = "matching", config = normalizeRoundConfig(undefined), configRevision = 0, fromParticipation = false }: Props) {
   const router = useRouter()
   const locale = useLocale()
@@ -152,7 +153,7 @@ export function SurveyForm({ roundId, roundName, surveyStart, surveyEnd, initial
         onCancel={() => setMissingProfiles(null)}
         onRetry={() => router.refresh()}
         onComplete={() => router.push(buildMatchingCompletionHref({ roundId, fromParticipation }))} />
-      <RoundDetails roundName={roundName} purpose={purpose} config={config} surveyEnd={surveyEnd} full={full} showFormHeading={!registered} />
+      <RoundDetails roundName={roundName} organizerName={organizerName} purpose={purpose} config={config} surveyEnd={surveyEnd} full={full} showFormHeading={!registered} />
       {existing?.cancelled_at && <p role="status" className="rounded-xl border bg-muted/30 px-4 py-3 text-sm">{t(existing.cancelled_by_staff ? "registration.staffCancelledAnswers" : "registration.cancelledAnswers")}</p>}
       {purpose !== "announcement" && <>
         <fieldset disabled={blocked || submitting || cancelling} className="space-y-6 disabled:opacity-70">

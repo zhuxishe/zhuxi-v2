@@ -9,6 +9,7 @@ export interface PastEventReview {
   source_key: string | null
   title: string
   title_ja: string | null
+  organizer_name?: string | null
   summary: string
   summary_ja: string | null
   content: string | null

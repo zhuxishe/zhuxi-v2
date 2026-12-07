@@ -170,6 +170,8 @@ export async function saveActivityRegistrationLink(input: {
     "/admin/matching",
     "/app/scripts",
     "/app/scripts/large",
+    "/app/matching/survey",
+    "/app/matches",
     ...changed.round_ids.map((id) => `/admin/matching/rounds/${id}`),
     ...changed.activity_ids.map((id) => `/app/scripts/large/${id}`),
   ])

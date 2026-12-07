@@ -1,12 +1,14 @@
 "use client"
 
 import { useLocale, useTranslations } from "next-intl"
+import { UserRound } from "lucide-react"
 import { localizeRoundText } from "@/lib/matching/round-config"
 import { formatSurveyTime } from "@/lib/matching/survey-window"
 import type { RoundContentConfig, RoundPurpose } from "@/types/matching-round"
 
 interface Props {
   roundName: string
+  organizerName?: string | null
   purpose: RoundPurpose
   config: RoundContentConfig
   surveyEnd: string
@@ -15,8 +17,9 @@ interface Props {
 }
 
 /** Plain text content deliberately avoids treating administrator text as HTML. */
-export function RoundDetails({ roundName, purpose, config, surveyEnd, full = false, showFormHeading = true }: Props) {
+export function RoundDetails({ roundName, organizerName, purpose, config, surveyEnd, full = false, showFormHeading = true }: Props) {
   const t = useTranslations("survey")
+  const activityT = useTranslations("activity")
   const capT = useTranslations("roundCapacity")
   const locale = useLocale()
   const introduction = localizeRoundText(config.introduction, locale)
@@ -26,6 +29,9 @@ export function RoundDetails({ roundName, purpose, config, surveyEnd, full = fal
     <div className="space-y-5">
       <div className="text-center">
         <h1 className="heading-display break-words text-xl">{locale === "ja" && config.titleJa.trim() ? config.titleJa : roundName}</h1>
+        {organizerName && <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] leading-5 text-primary">
+          <UserRound aria-hidden="true" className="size-3.5 shrink-0" /><span className="min-w-0 break-words">{activityT("organizerLabel")} · {organizerName}</span>
+        </p>}
         {showFormHeading && purpose !== "announcement" && <p className="mt-1.5 text-xs tracking-wide text-muted-foreground">
           {purpose === "matching" ? t("heading") : full ? capT("activityHeading") : t("registration.heading")}
         </p>}

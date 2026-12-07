@@ -1,5 +1,6 @@
 import { getSurveyWindowState } from "@/lib/matching/survey-window"
 import { fetchRoundCapacities } from "./round-capacities"
+import { fetchRoundActivityOrganizers } from "./round-activity-organizers"
 import { createClient } from "@/lib/supabase/server"
 import type { PlayerParticipationRecord, PlayerParticipationDetail } from "@/types/player-participation"
 
@@ -26,8 +27,10 @@ export async function fetchPlayerParticipationRecords(memberId: string): Promise
       const capacity = capacities.get(record.round.id)
       return capacity ? { ...record, round: { ...record.round, capacity } } : record
     }))
-    if (!data || data.length < PAGE_SIZE) return records
+    if (page.length < PAGE_SIZE) break
   }
+  const organizers = await fetchRoundActivityOrganizers(records.map(({ round }) => round.id), db)
+  return records.map((record) => ({ ...record, organizerName: organizers.get(record.round.id) ?? null }))
 }
 
 /** Member identity comes from requirePlayer at the route; RLS also restricts the row. */

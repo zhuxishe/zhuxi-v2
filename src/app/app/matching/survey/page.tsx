@@ -16,6 +16,7 @@ import { MatchingCompletionRetry } from "@/components/player/MatchingCompletionR
 import { MatchingProfileGate } from "@/components/player/MatchingProfileGate"
 import { RegistrationReviewGate } from "@/components/player/RegistrationReviewGate"
 import { fetchRegistrationReviewGate } from "@/lib/registration-review-gate/server"
+import { fetchRoundActivityOrganizers } from "@/lib/queries/round-activity-organizers"
 
 function BackLink({ label, href }: { label: string; href: string }) {
   return (
@@ -114,6 +115,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
       backHref={backHref} blockers={reviewGate.blockers} />
   }
 
+  const organizerName = getRoundPurpose(round.purpose) === "announcement" ? null
+    : (await fetchRoundActivityOrganizers([round.id])).get(round.id) ?? null
   return (
     <div className="px-4 py-6">
       <BackLink label={backLabel} href={backHref} />
@@ -121,6 +124,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         key={`${round.id}:${existing?.updated_at ?? "new"}`}
         roundId={round.id}
         roundName={round.round_name}
+        organizerName={organizerName}
         surveyStart={round.survey_start}
         surveyEnd={round.survey_end}
         initialNow={new Date().toISOString()}

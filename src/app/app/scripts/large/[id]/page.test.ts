@@ -64,7 +64,9 @@ describe("large activity signup button", () => {
   afterEach(() => vi.useRealTimers())
 
   it("renders the existing in-app signup component for the linked round", async () => {
+    mocks.fetchActivity.mockResolvedValue({ ...activity, organizerName: "小林" })
     const html = await renderDetail()
+    expect(html.match(/小林/g)).toHaveLength(1)
     expect(html).toContain('data-existing-survey-link="true"')
     expect(html).toContain(`href="/app/matching/survey?round=${round.id}"`)
     expect(html).toContain("19:45")
@@ -82,11 +84,22 @@ describe("large activity signup button", () => {
 
   it("opens the existing manual URL in a new tab for unlinked activities", async () => {
     mocks.fetchActivity.mockResolvedValue({
-      ...activity, registrationRoundId: null, registrationDeadline: "2026-12-01T19:45:00+09:00",
+      ...activity, organizerName: "小林", registrationRoundId: null, registrationDeadline: "2026-12-01T19:45:00+09:00",
     })
     const html = await renderDetail()
     expect(html).toContain(`href="${activity.registrationUrl}" target="_blank"`)
     expect(html).toContain(activity.registrationLabel)
+    expect(html.match(/小林/g)).toHaveLength(2)
+    expect(html).toMatch(/organizerLabel · 小林<\/p><a /)
     expect(mocks.fetchRound).not.toHaveBeenCalled()
+  })
+
+  it("renders no organizer label for an external activity with no organizer", async () => {
+    mocks.fetchActivity.mockResolvedValue({
+      ...activity, registrationRoundId: null, registrationDeadline: null, organizerName: null,
+    })
+    const html = await renderDetail()
+    expect(html).toContain(activity.registrationUrl)
+    expect(html).not.toContain("organizerLabel")
   })
 })

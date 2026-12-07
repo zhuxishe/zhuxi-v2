@@ -1,7 +1,7 @@
 import Image from "next/image"
 import { notFound } from "next/navigation"
 import { getLocale, getTranslations } from "next-intl/server"
-import { CalendarClock, CalendarDays, ExternalLink, MapPin, Ticket, Users } from "lucide-react"
+import { CalendarClock, CalendarDays, ExternalLink, MapPin, Ticket, UserRound, Users } from "lucide-react"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchPlayerLargeActivity } from "@/lib/player-activity/queries"
 import { resolveLargeActivityRegistration } from "@/lib/player-activity/registration"
@@ -70,6 +70,7 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
           value={formatTokyoDateTimeRange(activity.startAt, activity.endAt, locale, t("datePending"))}
         />
         <DetailMeta icon={MapPin} label={t("locationLabel")} value={activity.location ?? t("locationPending")} />
+        {activity.organizerName && <DetailMeta icon={UserRound} label={t("organizerLabel")} value={activity.organizerName} />}
         <DetailMeta icon={Users} label={t("capacityLabel")} value={activity.capacityNote ?? t("detailPending")} />
         <DetailMeta icon={Ticket} label={t("feeLabel")} value={activity.feeNote ?? t("detailPending")} />
         <DetailMeta
@@ -128,10 +129,17 @@ export default async function LargeActivityDetailPage({ params }: LargeActivityD
             {registered ? capT("viewRecord") : t("registerExternal")}
           </MatchingSurveyLink>
         ) : (
-          <a href={registrationUrl} target="_blank" rel="noopener noreferrer" className={REGISTRATION_BUTTON_CLASS}>
-            {activity.registrationLabel ?? t("registerExternal")}
-            <ExternalLink className="size-4" aria-hidden="true" />
-          </a>
+          <div>
+            {activity.organizerName && (
+              <p className="mb-2 text-center text-[13px] font-medium leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                {t("organizerLabel")} · {activity.organizerName}
+              </p>
+            )}
+            <a href={registrationUrl} target="_blank" rel="noopener noreferrer" className={REGISTRATION_BUTTON_CLASS}>
+              {activity.registrationLabel ?? t("registerExternal")}
+              <ExternalLink className="size-4" aria-hidden="true" />
+            </a>
+          </div>
         )
       ) : (
         <p className="flex min-h-12 items-center justify-center rounded-xl bg-secondary px-4 text-sm font-semibold text-primary" aria-disabled="true">

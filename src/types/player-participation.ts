@@ -7,6 +7,7 @@ export interface PlayerParticipationRecord {
   updated_at: string | null
   cancelled_at?: string | null
   cancelled_by_staff?: boolean
+  organizerName?: string | null
   round: PlayerCapacityRound
 }
 

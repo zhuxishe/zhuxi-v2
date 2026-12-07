@@ -1,7 +1,7 @@
 "use client"
 
 import { MatchingSurveyLink as Link } from "@/components/player/MatchingSurveyLink"
-import { CalendarDays, ChevronRight, ClipboardCheck, MapPin, Pencil } from "lucide-react"
+import { CalendarDays, ChevronRight, ClipboardCheck, MapPin, Pencil, UserRound } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import type { PlayerParticipationRecord } from "@/types/player-participation"
 import { isRoundCapacityFull } from "@/lib/matching/registration-capacity"
@@ -16,6 +16,7 @@ import { ActivityReviewEntry } from "../activity-reviews/ActivityReviewEntry"
 
 export function PlayerParticipationCard({ record, initialNow, reviewRound }: { record: PlayerParticipationRecord; initialNow: string; reviewRound?: ActivityReviewRound }) {
   const t = useTranslations("participation")
+  const activityT = useTranslations("activity")
   const capT = useTranslations("roundCapacity")
   const locale = useLocale()
   const { round } = record
@@ -38,9 +39,10 @@ export function PlayerParticipationCard({ record, initialNow, reviewRound }: { r
         <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${state === "open" && !cancelled ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{t(`status.${participationStatus(round, state, record.cancelled_at)}`)}</span>
       </div>
       <h3 className="mt-3 break-words text-base font-semibold leading-6 tracking-tight">{roundDisplayName(round, locale)}</h3>
-      {(activityTime || location) && <div className="mt-2.5 space-y-1.5 text-xs leading-5 text-muted-foreground">
+      {(activityTime || location || record.organizerName) && <div className="mt-2.5 space-y-1.5 text-xs leading-5 text-muted-foreground">
         {activityTime && <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span>{activityTime}</span></p>}
         {location && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span className="break-words">{location}</span></p>}
+        {record.organizerName && <p className="flex items-start gap-2"><UserRound className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{activityT("plannerLabel")} · {record.organizerName}</span></p>}
       </div>}
       <p className="mt-3 text-[11px] leading-5 text-muted-foreground">{cancelled ? t(record.cancelled_by_staff ? "staffCancelledAt" : "cancelledAt", { time: formatSurveyTime(record.cancelled_at!, locale) }) : editable ? t("editableUntil", { time: formatSurveyTime(round.survey_end, locale) }) : t(state === "open" && purpose === "registration" ? "registrationConfirmed" : "readOnlyShort")}</p>
     </div>

@@ -15,16 +15,29 @@ const base: PlayerParticipationDetail & { member_id: string; round_id: string } 
 let records: typeof base[]
 let requests: URL[]
 let denied: boolean
+let linkedOrganizer: string | null
+let largeActivitiesEnabled: boolean
+let organizerReadFailure: "column" | "settings" | null
+const submissionRequests = () => requests.filter((request) => request.pathname.endsWith("/match_round_submissions"))
 
 describe("personal participation queries", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     records = []; requests = []; denied = false
+    linkedOrganizer = null; largeActivitiesEnabled = true; organizerReadFailure = null
     mocks.client.mockResolvedValue(createClient("https://participation-test.invalid", "test-key", {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: async (input) => {
         const url = new URL(String(input)); requests.push(url)
         if (denied) return new Response(JSON.stringify({ message: "Denied", code: "42501" }), { status: 403 })
+        if (url.pathname.endsWith("/past_event_reviews")) {
+          if (organizerReadFailure === "column") return Response.json({ code: "42703", message: "column organizer_name does not exist" }, { status: 400 })
+          return Response.json(linkedOrganizer === null ? [] : [{ registration_round_id: roundId, organizer_name: linkedOrganizer }])
+        }
+        if (url.pathname.endsWith("/player_activity_settings")) {
+          if (organizerReadFailure === "settings") return Response.json({ code: "42501", message: "Denied" }, { status: 403 })
+          return Response.json({ large_activities_enabled: largeActivitiesEnabled })
+        }
         if (url.pathname.endsWith("/rpc/get_round_registration_capacities")) return Response.json([
           { round_id: roundId, capacity: 30, registered_count: 30, is_registered: !records[0]?.cancelled_at },
         ])
@@ -49,7 +62,7 @@ describe("personal participation queries", () => {
     records = [{ ...base, cancelled_at: "2026-09-29T01:00:00Z", custom_answers: { food: "veg" } }]
     expect((await fetchPlayerParticipationRecords("member"))[0].cancelled_at).toBe("2026-09-29T01:00:00Z")
     expect((await fetchPlayerParticipationDetail("member", roundId))?.custom_answers).toEqual({ food: "veg" })
-    expect(requests.every((request) => request.searchParams.get("select")?.includes("cancelled_at"))).toBe(true)
+    expect(submissionRequests().every((request) => request.searchParams.get("select")?.includes("cancelled_at"))).toBe(true)
     expect(requests.every((request) => !request.searchParams.has("cancelled_at"))).toBe(true)
   })
 
@@ -68,8 +81,9 @@ describe("personal participation queries", () => {
     const result = await fetchPlayerParticipationRecords("member")
     expect(result).toHaveLength(101)
     expect(result.at(-1)?.id).toBe("record-100")
-    expect(requests).toHaveLength(2)
-    expect(requests[1].searchParams.get("offset")).toBe("100")
+    expect(submissionRequests()).toHaveLength(2)
+    expect(submissionRequests()[1].searchParams.get("offset")).toBe("100")
+    expect(requests.filter((request) => request.pathname.endsWith("/past_event_reviews"))).toHaveLength(1)
   })
 
   it("scopes a permanent detail link to the current member and exact round", async () => {
@@ -92,8 +106,40 @@ describe("personal participation queries", () => {
     ]
     expect((await fetchPlayerParticipationRecords("member")).map((record) => record.id)).toEqual(["retained"])
     expect(await fetchPlayerParticipationDetail("member", roundId)).toBeNull()
-    expect(requests.every((request) => request.searchParams.get("round.deleted_at") === "is.null")).toBe(true)
-    expect(requests.every((request) => request.searchParams.get("select")?.includes("match_rounds!inner"))).toBe(true)
+    expect(submissionRequests().every((request) => request.searchParams.get("round.deleted_at") === "is.null")).toBe(true)
+    expect(submissionRequests().every((request) => request.searchParams.get("select")?.includes("match_rounds!inner"))).toBe(true)
+  })
+
+  it("reads names only from player-visible activities linked to the member's rounds and tracks edits and clearing", async () => {
+    const unlinked = "22222222-2222-4222-8222-222222222222"
+    records = [base, { ...base, id: "unlinked", round_id: unlinked, round: { ...base.round, id: unlinked } }]
+    for (const name of ["小林", "小田", "   ", null]) {
+      linkedOrganizer = name
+      const result = await fetchPlayerParticipationRecords("member")
+      expect(result.map((item) => item.organizerName)).toEqual([name?.trim() || null, null])
+    }
+    const query = requests.find((request) => request.pathname.endsWith("/past_event_reviews"))!.searchParams
+    expect(query.get("registration_round_id")).toBe(`in.(${roundId},${unlinked})`)
+    expect(query.get("is_player_visible")).toBe("eq.true")
+    expect(query.get("archived_at")).toBe("is.null")
+    expect(query.get("status")).toBe("in.(published,cancelled)")
+  })
+
+  it("keeps organizer names hidden when large activities are disabled, the schema is older, or settings are unavailable", async () => {
+    records = [base]
+    linkedOrganizer = "小林"
+    largeActivitiesEnabled = false
+    expect((await fetchPlayerParticipationRecords("member"))[0].organizerName).toBeNull()
+    largeActivitiesEnabled = true
+    organizerReadFailure = "column"
+    expect((await fetchPlayerParticipationRecords("member"))[0].organizerName).toBeNull()
+    organizerReadFailure = "settings"
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      expect((await fetchPlayerParticipationRecords("member"))[0].organizerName).toBeNull()
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(linkedOrganizer)
+    } finally { warn.mockRestore() }
   })
 
   it("reports read failure rather than showing an empty personal history", async () => {

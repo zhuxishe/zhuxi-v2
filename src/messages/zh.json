@@ -1001,6 +1001,8 @@
     "locationPending": "地点待定",
     "dateLabel": "日期",
     "locationLabel": "地点",
+    "organizerLabel": "活动负责人",
+    "plannerLabel": "策划人",
     "capacityLabel": "人数",
     "feeLabel": "费用",
     "detailPending": "待公布",

@@ -26,6 +26,14 @@ const record: PlayerParticipationDetail = {
 describe("participation record controls", () => {
   beforeEach(() => { mocks.state = "open" })
 
+  it("shows the compact planner byline even when time and location are absent, and omits it for unlinked records", () => {
+    const render = (organizerName: string | null) => renderToStaticMarkup(createElement(PlayerParticipationCard, {
+      record: { ...record, organizerName }, initialNow: "2026-09-29T12:00:00Z",
+    }))
+    expect(render("小林")).toContain("plannerLabel · 小林")
+    expect(render(null)).not.toContain("plannerLabel")
+  })
+
   it("shows the original cancelled record and explains that rejoining requires a vacancy", () => {
     const initialNow = "2026-09-29T12:00:00Z"
     const round = { ...record.round, capacity: { limit: 30, count: 30, isRegistered: false } }

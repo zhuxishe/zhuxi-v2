@@ -1,7 +1,8 @@
 import { isValidElement, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ player: vi.fn(), round: vi.fn(), submission: vi.fn(), redirect: vi.fn(), readiness: vi.fn(), access: vi.fn(), reviews: vi.fn() }))
+const mocks = vi.hoisted(() => ({ player: vi.fn(), round: vi.fn(), submission: vi.fn(), redirect: vi.fn(), readiness: vi.fn(), access: vi.fn(), reviews: vi.fn(), organizers: vi.fn() }))
+vi.mock("@/lib/queries/round-activity-organizers", () => ({ fetchRoundActivityOrganizers: mocks.organizers }))
 vi.mock("@/lib/auth/player", () => ({ requirePlayer: mocks.player }))
 vi.mock("@/lib/queries/player-rounds", () => ({ fetchPlayerRound: mocks.round }))
 vi.mock("@/lib/queries/rounds", () => ({ fetchMySubmission: mocks.submission, fetchOpenRound: mocks.round, fetchLatestRound: mocks.round }))
@@ -35,6 +36,7 @@ describe("survey participation navigation", () => {
     vi.setSystemTime("2026-09-30T00:00:00Z")
     mocks.access.mockResolvedValue({ allowed: true })
     mocks.player.mockResolvedValue({ memberId: "own-member" })
+    mocks.organizers.mockResolvedValue(new Map())
     mocks.readiness.mockResolvedValue({ supplementary: true, personality: true, quiz: true, missing: [] })
     mocks.round.mockResolvedValue(round)
     mocks.submission.mockResolvedValue({ id: "own-submission", availability: {} })
@@ -49,9 +51,18 @@ describe("survey participation navigation", () => {
     expect(nodes(page).some((props) => props.children === error)).toBe(true)
     expect(nodes(page).some((props) => props.existing !== undefined)).toBe(false)
     expect(mocks.submission).not.toHaveBeenCalled()
+    expect(mocks.organizers).not.toHaveBeenCalled()
     expect(mocks.readiness).not.toHaveBeenCalled()
     expect(mocks.access).toHaveBeenCalledWith(round, "own-member")
     expect(hrefs(page)).toEqual(["/app"])
+  })
+
+  it.each(["registration", "matching"])("includes the current linked organizer on a direct %s signup", async (purpose) => {
+    mocks.round.mockResolvedValue({ ...round, purpose })
+    mocks.organizers.mockResolvedValue(new Map([[roundId, "小林"]]))
+    const page = await SurveyPage({ searchParams: Promise.resolve({ round: roundId }) })
+    expect(mocks.organizers).toHaveBeenCalledWith([roundId])
+    expect(nodes(page)).toContainEqual(expect.objectContaining({ organizerName: "小林" }))
   })
 
   it("opens a full round's details without asking a new player to complete signup requirements", async () => {

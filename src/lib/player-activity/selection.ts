@@ -79,6 +79,7 @@ export function mapLargeActivityRow(
     endAt: text(raw, "end_at"),
     eventDate,
     location: localizedText(raw, locale, "location"),
+    organizerName: text(raw, "organizer_name"),
     feeNote: localizedText(raw, locale, "fee_note"),
     capacityNote: localizedText(raw, locale, "capacity_note"),
     registrationUrl: text(raw, "registration_url"),

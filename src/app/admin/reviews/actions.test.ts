@@ -86,7 +86,10 @@ describe("past event review V2 actions", () => {
     expect(mocks.createClient).not.toHaveBeenCalled()
   })
 
-  it("creates with independent visibility and registration fields while allowing HTTPS fallback media", async () => {
+  it.each([
+    ["  小林  ", "小林"],
+    ["   ", null],
+  ])("creates a published event with optional organizer input %j", async (organizer, stored) => {
     const single = vi.fn().mockResolvedValue({ data: { id: reviewId }, error: null })
     const select = vi.fn().mockReturnValue({ single })
     const insert = vi.fn().mockReturnValue({ select })
@@ -95,6 +98,7 @@ describe("past event review V2 actions", () => {
 
     const result = await createPastEventReview({
       ...validReview,
+      organizer_name: organizer,
       cover_url: "https://cdn.example.net/activity/cover.jpg",
       registration_deadline: "2026-09-20T12:00:00+09:00",
       registration_label: "外部报名",
@@ -102,6 +106,7 @@ describe("past event review V2 actions", () => {
 
     expect(result).toEqual({ success: true, reviewId })
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+      organizer_name: stored,
       cover_url: "https://cdn.example.net/activity/cover.jpg",
       is_published: true,
       is_player_visible: false,
@@ -138,6 +143,16 @@ describe("past event review V2 actions", () => {
     expect(mocks.createClient).not.toHaveBeenCalled()
   })
 
+  it("rejects an oversized organizer name before creating the draft", async () => {
+    const result = await prepareNewPastEventReviewCoverUpload(
+      { ...validReview, request_id: reviewId, organizer_name: "林".repeat(81) },
+      { size: 1024, type: "image/png" },
+      "录入大型活动并验证姓名",
+    )
+    expect(result.error).toContain("活动负责人")
+    expect(mocks.createClient).not.toHaveBeenCalled()
+  })
+
   it("reserves an unpublished draft before signing a new cover and reuses the draft on retry", async () => {
     const success = { data: { id: reviewId, updated_at: initialUpdatedAt }, error: null }
     const single = vi.fn()
@@ -156,6 +171,7 @@ describe("past event review V2 actions", () => {
       ...validReview,
       request_id: reviewId,
       is_player_visible: true,
+      organizer_name: "小林",
       cover_aspect_ratio: "9:16",
       start_at: "2026-09-20T12:00:00+09:00",
     }
@@ -168,6 +184,7 @@ describe("past event review V2 actions", () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({
       id: reviewId,
       cover_url: fallbackCover,
+      organizer_name: "小林",
       cover_aspect_ratio: "9:16",
       status: "draft",
       is_published: false,
@@ -408,7 +425,11 @@ describe("past event review V2 actions", () => {
     expect(chain.update).not.toHaveBeenCalled()
   })
 
-  it("uses the UI revision as the write CAS and returns the new revision", async () => {
+  it.each([
+    [{ organizer_name: "  杨林  " }, { organizer_name: "杨林" }],
+    [{ organizer_name: "" }, { organizer_name: null }],
+    [{}, {}],
+  ])("uses the UI revision when editing an activity with %o", async (input, expected) => {
     const chain = {
       select: vi.fn(),
       eq: vi.fn(),
@@ -434,14 +455,16 @@ describe("past event review V2 actions", () => {
 
     const result = await updatePastEventReview(
       reviewId,
-      { is_published: false, cover_aspect_ratio: "4:3" },
+      { is_published: false, cover_aspect_ratio: "4:3", ...input },
       "根据运营安排隐藏官网活动",
       initialUpdatedAt,
     )
 
     expect(result).toEqual({ success: true, updatedAt: nextUpdatedAt })
     expect(chain.eq).toHaveBeenCalledWith("updated_at", initialUpdatedAt)
-    expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ cover_aspect_ratio: "4:3" }))
+    expect(chain.update).toHaveBeenCalledWith({
+      is_published: false, cover_aspect_ratio: "4:3", audit_reason: "根据运营安排隐藏官网活动", ...expected,
+    })
   })
 
   it("does not remove a gallery image when the media UI revision is stale", async () => {

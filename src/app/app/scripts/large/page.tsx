@@ -22,6 +22,7 @@ export default async function LargeActivityLibraryPage() {
     cancelled: t("badges.cancelled"),
     datePending: t("datePending"),
     locationPending: t("locationPending"),
+    planner: t("plannerLabel"),
   }
 
   return (

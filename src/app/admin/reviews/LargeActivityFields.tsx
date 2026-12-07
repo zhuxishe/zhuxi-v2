@@ -20,6 +20,7 @@ export function reviewInputFromFormData(formData: FormData): ReviewInput {
   return {
     title: text(formData, "title"),
     title_ja: text(formData, "title_ja"),
+    ...(formData.has("organizer_name") && { organizer_name: text(formData, "organizer_name") }),
     summary: text(formData, "summary") ?? "",
     summary_ja: text(formData, "summary_ja"),
     content: text(formData, "content"),
@@ -86,6 +87,9 @@ export function LargeActivityFields({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="标题（中文）" required><input name="title" required defaultValue={item?.title ?? ""} className={activityInputClass} /></Field>
           <Field label="标题（日文）"><input name="title_ja" defaultValue={item?.title_ja ?? ""} className={activityInputClass} /></Field>
+          <Field label="活动负责人" hint="选填。填写玩家熟悉的姓名或昵称，会展示在活动页和报名页。" className="sm:col-span-2">
+            <input name="organizer_name" maxLength={80} defaultValue={item?.organizer_name ?? ""} className={activityInputClass} />
+          </Field>
           <Field label="简介（中文）" className="sm:col-span-2"><textarea name="summary" required defaultValue={item?.summary ?? ""} rows={3} className={activityInputClass} /></Field>
           <Field label="简介（日文）" className="sm:col-span-2"><textarea name="summary_ja" defaultValue={item?.summary_ja ?? ""} rows={3} className={activityInputClass} /></Field>
           <Field label="详细内容（中文）" className="sm:col-span-2"><textarea name="content" defaultValue={item?.content ?? ""} rows={5} className={activityInputClass} /></Field>

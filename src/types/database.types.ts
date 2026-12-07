@@ -2439,6 +2439,7 @@ export type Database = {
           is_published: boolean
           location: string | null
           location_ja: string | null
+          organizer_name: string | null
           pin_in_player_library: boolean
           player_home_order: number
           player_library_order: number
@@ -2482,6 +2483,7 @@ export type Database = {
           is_published?: boolean
           location?: string | null
           location_ja?: string | null
+          organizer_name?: string | null
           pin_in_player_library?: boolean
           player_home_order?: number
           player_library_order?: number
@@ -2525,6 +2527,7 @@ export type Database = {
           is_published?: boolean
           location?: string | null
           location_ja?: string | null
+          organizer_name?: string | null
           pin_in_player_library?: boolean
           player_home_order?: number
           player_library_order?: number

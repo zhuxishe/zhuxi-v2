@@ -60,6 +60,8 @@ export async function updatePlayerActivitySettings(
   revalidatePath("/app/scripts/large")
   revalidatePath("/app/scripts/social")
   revalidatePath("/app/scripts/library")
+  revalidatePath("/app/matching/survey")
+  revalidatePath("/app/matches")
   return {
     success: true,
     settings: {

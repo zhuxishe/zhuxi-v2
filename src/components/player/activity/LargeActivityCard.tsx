@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { CalendarDays, MapPin } from "lucide-react"
+import { CalendarDays, MapPin, UserRound } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { rewriteStorageUrl } from "@/lib/storage-url"
 import type { LargeActivityBadge } from "@/lib/player-activity/selection"
@@ -12,6 +12,7 @@ interface LargeActivityCardLabels {
   cancelled: string
   datePending: string
   locationPending: string
+  planner: string
 }
 
 interface LargeActivityCardProps {
@@ -69,6 +70,12 @@ export function LargeActivityCard({
             <span className="truncate">{activity.location ?? labels.locationPending}</span>
           </span>
         </span>
+        {activity.organizerName && (
+          <span className={cn("mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-white/92", badge && "pr-24")}>
+            <UserRound className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate" title={activity.organizerName}>{labels.planner} · {activity.organizerName}</span>
+          </span>
+        )}
       </span>
       {badge && (
         <span className={cn(

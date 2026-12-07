@@ -43,6 +43,7 @@ export interface LargeActivitySummary {
   endAt: string | null
   eventDate: string | null
   location: string | null
+  organizerName: string | null
   feeNote: string | null
   capacityNote: string | null
   registrationUrl: string | null

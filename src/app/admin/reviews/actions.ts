@@ -27,6 +27,7 @@ export interface ReviewInput {
   request_id?: string
   title: string
   title_ja?: string
+  organizer_name?: string
   summary: string
   summary_ja?: string
   content?: string
@@ -85,6 +86,7 @@ const STALE_REVIEW_ERROR = "大型活动已在其他页面更新，请刷新后�
 const ALLOWED_UPDATE_FIELDS = new Set([
   "title",
   "title_ja",
+  "organizer_name",
   "summary",
   "summary_ja",
   "content",
@@ -189,6 +191,9 @@ function validateReviewInput(
   }
   if (input.title && input.title.trim().length > 120) return "标题不能超过 120 字符"
   if (input.title_ja && input.title_ja.trim().length > 120) return "日文标题不能超过 120 字符"
+  if (input.organizer_name !== undefined && (typeof input.organizer_name !== "string" || input.organizer_name.trim().length > 80)) {
+    return "活动负责人请填写 80 字符以内的姓名或昵称"
+  }
   if (input.summary && input.summary.trim().length > 500) return "简介不能超过 500 字符"
   if (input.summary_ja && input.summary_ja.trim().length > 500) return "日文简介不能超过 500 字符"
   if (input.content && input.content.length > 10_000) return "详细内容不能超过 10000 字符"
@@ -241,6 +246,8 @@ function revalidateReviewPaths(id?: string) {
   revalidatePath("/admin/reviews")
   revalidatePath("/app/scripts")
   revalidatePath("/app/scripts/large")
+  revalidatePath("/app/matching/survey")
+  revalidatePath("/app/matches")
   if (id) revalidatePath(`/app/scripts/large/${id}`)
 }
 
@@ -269,6 +276,7 @@ function normalizeReviewPayload(input: ReviewInput, auditReason: string) {
     source_key: null,
     title: input.title.trim(),
     title_ja: input.title_ja?.trim() || null,
+    ...(input.organizer_name !== undefined && { organizer_name: input.organizer_name.trim() || null }),
     summary: input.summary.trim(),
     summary_ja: input.summary_ja?.trim() || null,
     content: input.content?.trim() || null,

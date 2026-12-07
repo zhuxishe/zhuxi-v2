@@ -1001,6 +1001,8 @@
     "locationPending": "場所未定",
     "dateLabel": "日程",
     "locationLabel": "場所",
+    "organizerLabel": "イベント担当者",
+    "plannerLabel": "企画担当",
     "capacityLabel": "人数",
     "feeLabel": "参加費",
     "detailPending": "未定",

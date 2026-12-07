@@ -26,6 +26,7 @@ const MAX_LIBRARY_PAGE_SIZE = 48
 const LARGE_ACTIVITY_DATE_BATCH_SIZE = 500
 
 const LARGE_ACTIVITY_COLUMNS = "id, source_key, title, title_ja, summary, summary_ja, content, content_ja, cover_url, gallery_urls, start_at, end_at, event_date, location, location_ja, fee_note, fee_note_ja, capacity_note, capacity_note_ja, registration_url, registration_status, registration_deadline, registration_label, status, tags, show_on_player_home, player_home_order, pin_in_player_library, player_library_order, created_at" as const
+const LARGE_ACTIVITY_CARD_COLUMNS = `${LARGE_ACTIVITY_COLUMNS}, organizer_name` as const
 const LARGE_ACTIVITY_COVER_COLUMNS = `${LARGE_ACTIVITY_COLUMNS}, cover_aspect_ratio` as const
 const LARGE_ACTIVITY_DETAIL_COLUMNS = `${LARGE_ACTIVITY_COVER_COLUMNS}, registration_round_id` as const
 
@@ -75,43 +76,37 @@ export async function fetchPlayerActivitySettings(): Promise<PlayerActivitySetti
   }
 }
 
-async function fetchPlayerLargeActivities(locale: string): Promise<LargeActivitySummary[]> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("past_event_reviews")
-    .select(LARGE_ACTIVITY_COLUMNS)
-    .eq("is_player_visible", true)
-    .is("archived_at", null)
-    .in("status", ["published", "cancelled"])
-    .order("player_library_order", { ascending: true })
-    .order("start_at", { ascending: false, nullsFirst: false })
-    .order("event_date", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: true })
-
-  if (error) throw error
-  return mapLargeRows(data, locale)
+function isMissingActivityColumn(error: { code: string; message: string } | null, column: string): boolean {
+  return (error?.code === "42703" || error?.code === "PGRST204") && error.message.includes(column)
 }
 
-async function fetchPlayerLargeHomeActivities(
-  locale: string,
-  limit: number,
-): Promise<LargeActivitySummary[]> {
-  if (limit <= 0) return []
+async function fetchPlayerLargeActivities(locale: string, homeLimit?: number): Promise<LargeActivitySummary[]> {
+  if (homeLimit === 0) return []
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("past_event_reviews")
-    .select(LARGE_ACTIVITY_COLUMNS)
-    .eq("is_player_visible", true)
-    .eq("show_on_player_home", true)
-    .eq("status", "published")
-    .is("archived_at", null)
-    .order("player_home_order", { ascending: true })
-    .order("event_date", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: true })
-    .limit(limit)
+  const read = (columns: typeof LARGE_ACTIVITY_CARD_COLUMNS | typeof LARGE_ACTIVITY_COLUMNS) => {
+    const query = supabase.from("past_event_reviews").select(columns)
+      .eq("is_player_visible", true)
+      .is("archived_at", null)
 
-  if (error) throw error
-  return selectLargeActivitiesForHome(mapLargeRows(data, locale), new Date(), limit)
+    if (homeLimit !== undefined) {
+      return query.eq("show_on_player_home", true)
+        .eq("status", "published")
+        .order("player_home_order", { ascending: true })
+        .order("event_date", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: true })
+        .limit(homeLimit)
+    }
+
+    return query.in("status", ["published", "cancelled"])
+      .order("player_library_order", { ascending: true })
+      .order("start_at", { ascending: false, nullsFirst: false })
+      .order("event_date", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+  }
+  let result = await read(LARGE_ACTIVITY_CARD_COLUMNS)
+  if (isMissingActivityColumn(result.error, "organizer_name")) result = await read(LARGE_ACTIVITY_COLUMNS)
+  if (result.error) throw result.error
+  return mapLargeRows(result.data, locale)
 }
 
 async function fetchLatestCompletedPlayerLargeActivityId(now: Date): Promise<string | null> {
@@ -181,7 +176,7 @@ export async function fetchPlayerActivityHub(
 
   const [largeActivities, socialScripts, latestActivityId] = await Promise.all([
     settings.largeActivitiesEnabled
-      ? fetchPlayerLargeHomeActivities(locale, largeLimit)
+      ? fetchPlayerLargeActivities(locale, largeLimit)
       : Promise.resolve([]),
     settings.socialScriptsEnabled
       ? fetchPlayerScripts(locale, {
@@ -228,13 +223,15 @@ export async function fetchPlayerLargeActivity(id: string, locale: string, now =
     .maybeSingle()
 
   async function fetchCompatibleDetail() {
-    const detail = await fetchDetail(LARGE_ACTIVITY_DETAIL_COLUMNS)
+    const withOrganizer = await fetchDetail(`${LARGE_ACTIVITY_DETAIL_COLUMNS}, organizer_name` as const)
+    const detail = isMissingActivityColumn(withOrganizer.error, "organizer_name")
+      ? await fetchDetail(LARGE_ACTIVITY_DETAIL_COLUMNS)
+      : withOrganizer
     if (!detail.error) return detail
     if (isMissingLargeActivityCoverAspectRatioColumn(detail.error)) {
       return fetchDetail(LARGE_ACTIVITY_COLUMNS)
     }
-    if ((detail.error.code === "42703" || detail.error.code === "PGRST204")
-      && detail.error.message.includes("registration_round_id")) {
+    if (isMissingActivityColumn(detail.error, "registration_round_id")) {
       const previous = await fetchDetail(LARGE_ACTIVITY_COVER_COLUMNS)
       return previous.error && isMissingLargeActivityCoverAspectRatioColumn(previous.error)
         ? fetchDetail(LARGE_ACTIVITY_COLUMNS)

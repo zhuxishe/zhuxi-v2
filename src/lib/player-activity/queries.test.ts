@@ -159,6 +159,7 @@ describe("Player Activity V2 queries", () => {
       data: [{
         id: "large-1",
         title: "大型活动",
+        organizer_name: " 小林 ",
         status: "published",
         show_on_player_home: true,
         player_home_order: 1,
@@ -176,16 +177,18 @@ describe("Player Activity V2 queries", () => {
 
     expect(largeQuery.eq).toHaveBeenCalledWith("show_on_player_home", true)
     expect(largeQuery.select.mock.calls[0][0]).not.toContain("cover_aspect_ratio")
+    expect(largeQuery.select.mock.calls[0][0]).toContain("organizer_name")
     expect(largeQuery.limit).toHaveBeenCalledWith(2)
     expect(socialQuery.eq).toHaveBeenCalledWith("show_on_player_activity", true)
     expect(socialQuery.limit).toHaveBeenCalledWith(3)
     expect(result.largeActivities).toHaveLength(1)
+    expect(result.largeActivities[0].organizerName).toBe("小林")
     expect(result.socialScripts).toHaveLength(1)
   })
 
   it("reads the cover ratio and signup round for a visible large activity detail", async () => {
     const detail = queryResult({
-      data: { id: "large-1", title: "大型活动", cover_aspect_ratio: "9:16", registration_round_id: "round-1" },
+      data: { id: "large-1", title: "大型活动", cover_aspect_ratio: "9:16", registration_round_id: "round-1", organizer_name: "小林" },
       error: null,
     })
     const dateQuery = queryResult({
@@ -202,11 +205,31 @@ describe("Player Activity V2 queries", () => {
 
     expect(detail.select).toHaveBeenCalledWith(expect.stringContaining("cover_aspect_ratio"))
     expect(detail.select).toHaveBeenCalledWith(expect.stringContaining("registration_round_id"))
+    expect(detail.select).toHaveBeenCalledWith(expect.stringContaining("organizer_name"))
     expect(detail.eq).toHaveBeenCalledWith("is_player_visible", true)
     expect(detail.is).toHaveBeenCalledWith("archived_at", null)
     expect(result?.coverAspectRatio).toBe("9:16")
     expect(result?.latestActivityId).toBe("latest-in-library")
     expect(result?.registrationRoundId).toBe("round-1")
+    expect(result?.organizerName).toBe("小林")
+  })
+
+  it("keeps linked registration and cover settings when only the organizer migration is pending", async () => {
+    const oldDetail = queryResult({ data: {
+      id: "winter", title: "冬日交流会", cover_aspect_ratio: "16:9", registration_round_id: "round-1",
+    }, error: null })
+    createClient
+      .mockResolvedValueOnce(clientFor(queryResult({ data: settings(), error: null })))
+      .mockResolvedValueOnce({ from: vi.fn()
+        .mockReturnValueOnce(queryResult({ data: null, error: { code: "42703", message: "column organizer_name does not exist" } }))
+        .mockReturnValueOnce(oldDetail) })
+      .mockResolvedValueOnce(clientFor(queryResult({ data: [], error: null })))
+
+    const { fetchPlayerLargeActivity } = await import("./queries")
+    expect(await fetchPlayerLargeActivity("winter", "zh")).toMatchObject({
+      organizerName: null, coverAspectRatio: "16:9", registrationRoundId: "round-1",
+    })
+    expect(oldDetail.select.mock.calls[0][0]).not.toContain("organizer_name")
   })
 
   it("keeps existing cover ratios and manual links before the signup link migration", async () => {

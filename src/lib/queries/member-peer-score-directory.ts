@@ -71,6 +71,7 @@ export async function fetchMemberPeerScoreDirectory(input: PeerScoreDirectorySea
     const { data, error } = await client.rpc(RPC_NAME, {
       p_search: controls.search, p_page: page, p_page_size: PAGE_SIZE,
       p_sort: controls.sort, p_direction: controls.direction, p_sample_status: controls.status,
+      ...(controls.reviewWindow !== "all" && { p_review_window: controls.reviewWindow }),
     })
     if (error) {
       if (["PGRST202", "42883"].includes(error.code ?? "") && error.message.includes(RPC_NAME)) return { status: "unavailable" }

@@ -235,6 +235,61 @@ const tests = String.raw`
   await ok('ordinary administrators retain access to activity review operations', async () => {
     assert.ok(await call(11, 'admin_get_round_review_requirements', [round(1)]))
   })
+
+  const directoryRpc = 'admin_list_member_peer_scores'
+  const beforeColumnControls = await fingerprint()
+  await db.exec(read('supabase/migrations/20261207072730_peer_score_directory_column_controls.sql'))
+  const filteredList = ({sort='latest_review_at', direction='desc', status='all', window='all', size=30, page=1}={}) =>
+    call(10, directoryRpc, ['ZX', page, size, sort, direction, status, window])
+  await ok('new optional window preserves both legacy calls and the default response', async () => {
+    assert.deepEqual(await call(10, directoryRpc), superAdminResults[0])
+    assert.deepEqual(await list(), superAdminResults[0])
+    assert.deepEqual(await fingerprint(), beforeColumnControls)
+  })
+  for (const role of ['anon', 'service_role']) {
+    await no(role + ' cannot call the replacement RPC', () => call(null, directoryRpc, [], role), 'permission denied')
+  }
+  await no('replacement RPC still checks administrator identity', () => call(1, directoryRpc), 'PEER_ADMIN_REQUIRED')
+  await no('replacement RPC still requires super administrator', () => call(11, directoryRpc), 'PEER_SUPER_ADMIN_REQUIRED')
+  await no('new internal signature requires super administrator', () => as(11, () => query(
+    "SELECT unified_peer_review.list_member_scores(p_review_window => '7d')")), 'PEER_SUPER_ADMIN_REQUIRED')
+  await no('unknown review window is rejected', () => filteredList({window:'5d'}), 'PEER_DIRECTORY_FILTER_INVALID')
+
+  // Four valid scores across three activities vs five scores in one activity.
+  await review(3, 1, 1, 4)
+  for (const actor of [3, 7, 10, 11]) await review(actor, 2, 1, 4)
+  await query("UPDATE private.round_peer_reviews SET created_at = now() - CASE reviewee_id WHEN $1 THEN interval '2 days' WHEN $2 THEN interval '14 days' ELSE interval '45 days' END WHERE valid", [member(1),member(2)])
+  await query("UPDATE private.round_peer_reviews SET created_at = now() WHERE NOT valid")
+  for (const [sort, descending] of [['activity_count',[3,1,1]], ['review_count',[5,4,1]]]) {
+    for (const direction of ['asc', 'desc']) {
+      await ok(sort + ' ' + direction + ' sorts all scored members before pagination', async () => {
+        const full = await filteredList({sort,direction})
+        const expected = direction === 'desc' ? descending : [...descending].reverse()
+        assert.deepEqual(full.members.slice(0,3).map(row => row[sort]), expected)
+        assert.ok(full.members.slice(3).every(row => row.score === null))
+        assert.deepEqual((await filteredList({sort,direction,page:2,size:1})).members, [full.members[1]])
+      })
+    }
+  }
+  await ok('sample status sort orders all three groups in either direction', async () => {
+    for (const direction of ['asc', 'desc']) {
+      const rows = (await filteredList({sort:'sample_status',direction})).members
+      const groups = rows.map(row => row.sample_status).filter((value, index, all) => value !== all[index-1])
+      const ascending = ['unrated','accumulating','ready']
+      assert.deepEqual(groups, direction === 'asc' ? ascending : ascending.reverse())
+    }
+  })
+  await ok('review windows filter the latest valid timestamp before counts and pagination', async () => {
+    const recent = await filteredList({window:'7d'})
+    assert.equal(recent.total, 1)
+    assert.deepEqual(recent.members.map(row => row.member_id), [member(1)])
+    const monthly = await filteredList({window:'30d',direction:'asc',size:1})
+    assert.equal(monthly.total, 2)
+    assert.deepEqual(monthly.members.map(row => row.member_id), [member(2)])
+    assert.deepEqual((await filteredList({window:'30d',direction:'asc',size:1,page:2})).members, recent.members)
+    assert.equal((await filteredList({window:'30d',status:'unrated'})).total, 0)
+    assert.equal((await filteredList({window:'30d',status:'ready'})).total, 1)
+  })
   console.log('PASS '+passed+' admin peer-score directory checks')
 } finally { await db.close() }
 `

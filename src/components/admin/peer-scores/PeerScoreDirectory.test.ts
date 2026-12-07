@@ -27,15 +27,15 @@ describe("peer score directory presentation", () => {
     expect(html).toContain('href="/admin/peer-scores/rated"')
     expect(html.match(/href="\/admin\/peer-scores\/rated"/g)).toHaveLength(1)
     expect(html).toContain('aria-label="查看林秋的合拍分数详情"')
-    expect(html).toContain("lg:grid-cols-[minmax(0,1.5fr)_3.5rem_3rem_3rem_3rem_6.5rem_8rem]")
-    expect(html).toContain("有效条数")
+    expect(html).toContain('aria-label="按列排序和筛选"')
+    expect(html.match(/data-slot="popover-trigger"/g)).toHaveLength(6)
     expect(html).not.toContain("活动体验的长期记录")
     expect(html).not.toContain("lg:grid-cols-2")
     expect(html).toMatch(/maxlength="100"/i)
     expect(html).not.toContain("5.0")
     expect(html).not.toMatch(/<table|overflow-x-auto|min-w-\[/)
     expect(html).toContain('method="get"')
-    expect(html).toContain('value="latest_review_at" selected=""')
+    expect(html).toContain("从新到旧（默认）")
     expect(html).not.toContain('name="page"')
   })
   it("hides member numbers and number-search promises for ordinary administrators", () => {
@@ -45,11 +45,23 @@ describe("peer score directory presentation", () => {
     expect(html).toContain('placeholder="姓名或昵称"')
   })
   it("keeps filters on pagination links and uses wrapping controls for narrow screens", () => {
-    const selected = normalizePeerScoreDirectoryControls({ search: "林秋", status: "ready", sort: "score", page: "2" })
+    const selected = normalizePeerScoreDirectoryControls({ search: "林秋", status: "ready", window: "7d", sort: "activity_count", direction: "asc", page: "2" })
     const html = renderToStaticMarkup(createElement(PeerScoreDirectory, { result: { status: "ready", data: { ...data, total: 90, page: 2 } }, controls: selected, canSearchMemberNumber: true }))
     expect(html).toContain("第 2 / 3 页")
-    expect(html).toContain('href="/admin/peer-scores?search=%E6%9E%97%E7%A7%8B&amp;status=ready&amp;sort=score&amp;page=3"')
+    expect(html).toContain('href="/admin/peer-scores?search=%E6%9E%97%E7%A7%8B&amp;status=ready&amp;window=7d&amp;sort=activity_count&amp;direction=asc&amp;page=3"')
+    for (const [name, value] of [["status", "ready"], ["window", "7d"], ["sort", "activity_count"], ["direction", "asc"]]) {
+      expect(html).toContain(`name="${name}" value="${value}"`)
+    }
     expect(html).toContain('aria-label="合拍分数名单分页"')
+  })
+  it("keeps the column filters accessible when there are no matching members", () => {
+    const selected = normalizePeerScoreDirectoryControls({ window: "7d", status: "unrated" })
+    const html = renderToStaticMarkup(createElement(PeerScoreDirectory, {
+      result: { status: "ready", data: { ...data, members: [], total: 0 } }, controls: selected, canSearchMemberNumber: true,
+    }))
+    expect(html).toContain("没有符合条件的成员")
+    expect(html.match(/data-slot="popover-trigger"/g)).toHaveLength(6)
+    expect(html).toContain("近 7 天")
   })
   it("never presents failed or undeployed reads as an empty member directory", () => {
     for (const status of ["unavailable", "error"] as const) {

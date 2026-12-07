@@ -29,12 +29,13 @@ describe("member peer score directory query", () => {
     await expect(fetchMemberPeerScoreDirectory()).rejects.toThrow("ADMIN_REQUIRED")
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
-  it("passes the search, status and sorting controls explicitly", async () => {
-    mocks.rpc.mockResolvedValueOnce({ data: { ...response, members: [], total: 0, sort: "reviewer_count", direction: "asc", sample_status: "ready" }, error: null })
-    await fetchMemberPeerScoreDirectory({ search: "  林秋  ", status: "ready", sort: "reviewer_count", direction: "asc" })
+  it.each(["reviewer_count", "activity_count", "review_count", "sample_status"] as const)("passes search and filters alongside %s sorting", async (sort) => {
+    mocks.rpc.mockResolvedValueOnce({ data: { ...response, members: [], total: 0, sort, direction: "asc", sample_status: "ready" }, error: null })
+    const result = await fetchMemberPeerScoreDirectory({ search: "  林秋  ", status: "ready", window: "7d", sort, direction: "asc" })
     expect(mocks.rpc).toHaveBeenCalledWith("admin_list_member_peer_scores", {
-      p_search: "林秋", p_page: 1, p_page_size: 30, p_sort: "reviewer_count", p_direction: "asc", p_sample_status: "ready",
+      p_search: "林秋", p_page: 1, p_page_size: 30, p_sort: sort, p_direction: "asc", p_sample_status: "ready", p_review_window: "7d",
     })
+    expect(result).toMatchObject({ status: "ready", data: { sort, direction: "asc", sampleStatus: "ready" } })
   })
   it("allows member numbers when permitted by the database response", async () => {
     const numbered = { ...response, can_view_member_number: true, members: [{ ...emptyMember, member_number: "102" }] }
@@ -66,12 +67,14 @@ describe("member peer score directory query", () => {
 
 describe("peer score directory URL controls", () => {
   it("normalizes malformed controls and limits search by Unicode code point", () => {
-    expect(normalizePeerScoreDirectoryControls({ page: "1e3", status: "bad", sort: "bad", direction: "bad" })).toEqual({ search: "", page: 1, status: "all", sort: "latest_review_at", direction: "desc" })
+    expect(normalizePeerScoreDirectoryControls({ page: "1e3", status: "bad", window: "bad", sort: "bad", direction: "bad" })).toEqual({
+      search: "", page: 1, status: "all", reviewWindow: "all", sort: "latest_review_at", direction: "desc",
+    })
     expect(normalizePeerScoreDirectoryControls({ search: "🧩".repeat(105), page: "1000001" })).toMatchObject({ search: "🧩".repeat(100), page: 1_000_000 })
   })
   it("preserves every selected filter across pagination", () => {
-    const controls = normalizePeerScoreDirectoryControls({ search: "林 秋", status: "accumulating", sort: "score", direction: "asc" })
-    expect(peerScoreDirectoryHref(controls, 2)).toBe("/admin/peer-scores?search=%E6%9E%97+%E7%A7%8B&status=accumulating&sort=score&direction=asc&page=2")
+    const controls = normalizePeerScoreDirectoryControls({ search: "林 秋", status: "accumulating", window: "30d", sort: "score", direction: "asc" })
+    expect(peerScoreDirectoryHref(controls, 2)).toBe("/admin/peer-scores?search=%E6%9E%97+%E7%A7%8B&status=accumulating&window=30d&sort=score&direction=asc&page=2")
     expect(peerScoreDirectoryHref(normalizePeerScoreDirectoryControls(), 1)).toBe("/admin/peer-scores")
   })
 })

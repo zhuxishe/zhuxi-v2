@@ -1,11 +1,13 @@
-export type PeerScoreDirectorySort = "score" | "reviewer_count" | "latest_review_at"
+export type PeerScoreDirectorySort = "score" | "reviewer_count" | "activity_count" | "review_count" | "sample_status" | "latest_review_at"
 export type PeerScoreDirectoryDirection = "asc" | "desc"
 export type PeerScoreSampleStatus = "ready" | "accumulating" | "unrated"
 export type PeerScoreDirectoryStatus = "all" | PeerScoreSampleStatus
+export type PeerScoreDirectoryReviewWindow = "all" | "7d" | "30d"
 
 export interface PeerScoreDirectoryControls {
   search: string
   status: PeerScoreDirectoryStatus
+  reviewWindow: PeerScoreDirectoryReviewWindow
   sort: PeerScoreDirectorySort
   direction: PeerScoreDirectoryDirection
   page: number

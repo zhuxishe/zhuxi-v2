@@ -49,10 +49,10 @@ describe("event review page content", () => {
     expect(html).not.toContain("当前不能新增或修改评分")
   })
 
-  it("renders a scoped search, both identity fields and pagination without requiring all participants to be rated", () => {
+  it("renders a scoped search, both identity fields and pagination", () => {
     const html = renderToStaticMarkup(createElement(ActivityReviewPageContent, { context, locale: "zh" }))
     expect(html).toContain("王小竹"); expect(html).toContain("竹叶"); expect(html).toContain("小溪")
-    expect(html).toContain("不需要评价所有人")
+    expect(html).not.toContain("不需要评价所有人")
     expect(html).toContain("你已评价 2 位玩家")
     expect(html).toContain('action="/app/matches/rounds/autumn/reviews"')
     expect(html).toContain("page=2&amp;search=%E7%8E%8B")
@@ -67,6 +67,7 @@ describe("event review page content", () => {
 
   it("renders Japanese labels including half-point increments with no default selection", () => {
     const html = renderToStaticMarkup(createElement(ActivityReviewPageContent, { context, locale: "ja", initialSelectedMemberId: "a" }))
+    expect(html).not.toContain("全員を評価する必要はありません")
     expect(html).toContain("ニックネーム")
     expect(html).toContain("評価を保存")
     expect(html).toContain("0.5 点刻み")

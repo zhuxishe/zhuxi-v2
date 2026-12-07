@@ -97,7 +97,6 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
     <header className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-primary">{copy.title}</p><span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${canReview ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{context.lateReview ? canReview ? copy.lateStatus : copy.lateComplete : copy.state[context.status]}</span></div>
       <h1 className="heading-display break-words text-2xl font-semibold leading-8">{context.title || copy.title}</h1>
-      <p className="text-sm leading-6 text-muted-foreground">{copy.intro}</p>
       <div className="space-y-1 text-xs leading-5 text-muted-foreground">
         {context.opensAt && <p>{copy.opensAt} · {formatActivityReviewTime(context.opensAt, locale)}</p>}
         {context.closesAt && <p>{copy.closesAt} · {formatActivityReviewTime(context.closesAt, locale)}</p>}

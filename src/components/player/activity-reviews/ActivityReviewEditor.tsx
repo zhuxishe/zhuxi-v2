@@ -49,6 +49,7 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
   const reportPanelRef = useRef<HTMLDivElement>(null)
   const focusReportOnClose = useRef(false)
   const errorRef = useRef<HTMLParagraphElement>(null)
+  const commentRef = useRef<HTMLTextAreaElement>(null)
   const isV2 = policyVersion === "unified_v2"
   const v2copy = activityReviewV2Copy(locale)
   const [interactionConfirmed, setInteractionConfirmed] = useState(draft?.interactionConfirmed ?? participant.review?.interactionConfirmed ?? false)
@@ -83,7 +84,8 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
     if (includesReview && (score === null || score < 1 || score > 5 || !Number.isInteger(score * 2))) { showError(copy.errors.score); return }
     if (includesReview && isV2 && !interactionConfirmed) { showError(v2copy.interactionRequired); return }
     if (includesReview && Array.from(comment.trim()).length > 500) { showError(copy.errors.comment); return }
-    if (includesReview && requiredCopy && missingLength > 0) { showError(requiredCopy.tooShort(missingLength)); return }
+    // The counter beside the field already explains what is missing.
+    if (includesReview && missingLength > 0) { commentRef.current?.focus(); return }
     // Keep every legacy interaction unchanged. Only a unified review already
     // saved at one point may reuse its existing report for a comment-only edit.
     const reusesOnePointReport = reviewSystem === "unified" && review?.score === 1 && Boolean(report)
@@ -153,8 +155,8 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
       <label htmlFor="activity-review-comment" className="flex items-center justify-between gap-3 text-sm font-semibold">{copy.comment}{requiredCopy
         ? <span className="text-xs font-normal text-destructive">*{requiredCopy.required}</span>
         : <span className="text-xs font-normal text-muted-foreground">{copy.optional}</span>}</label>
-      <textarea id="activity-review-comment" value={comment} onChange={(event) => { setComment(event.target.value); persistDraft({ comment: event.target.value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} maxLength={1000} rows={4} placeholder={requiredCopy?.placeholder ?? copy.commentPlaceholder} aria-required={requiredCopy ? true : undefined} aria-describedby={requiredCopy ? "activity-review-comment-count" : undefined} className={inputClass} />
-      {requiredCopy ? <p id="activity-review-comment-count" className={`text-right text-[11px] tabular-nums ${missingLength > 0 || activityCommentLength(comment) > ACTIVITY_COMMENT_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"}`}>{missingLength > 0 ? requiredCopy.remaining(missingLength) : `${activityCommentLength(comment)} / ${ACTIVITY_COMMENT_MAX_LENGTH}`}</p>
+      <textarea id="activity-review-comment" ref={commentRef} value={comment} onChange={(event) => { setComment(event.target.value); persistDraft({ comment: event.target.value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} maxLength={1000} rows={4} placeholder={requiredCopy?.placeholder ?? copy.commentPlaceholder} aria-required={requiredCopy ? true : undefined} aria-describedby={requiredCopy ? "activity-review-comment-count" : undefined} className={inputClass} />
+      {requiredCopy ? <p id="activity-review-comment-count" className={`text-right text-[11px] tabular-nums ${activityCommentLength(comment) > ACTIVITY_COMMENT_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"}`}>{missingLength > 0 ? requiredCopy.remaining(missingLength) : `${activityCommentLength(comment)} / ${ACTIVITY_COMMENT_MAX_LENGTH}`}</p>
         : <p className={`text-right text-[11px] tabular-nums ${Array.from(comment).length > 500 ? "text-destructive" : "text-muted-foreground"}`}>{Array.from(comment).length} / 500</p>}
     </div>
     {review && <p className="text-[11px] leading-5 text-muted-foreground">{copy.lastSaved} {formatActivityReviewTime(review.updatedAt, locale)}</p>}

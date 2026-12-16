@@ -80,15 +80,15 @@ export function activityReviewErrorMessage(error: string | undefined, locale: st
 
 export function activityReviewV2Copy(locale: string) {
   return locale === "ja" ? {
-    interaction: "このイベントで、この方と実際に交流したことを確認します。",
-    interactionRequired: "実際に交流したことを確認してから送信してください。",
+    interaction: "今回のイベントでこの方と交流しました",
+    interactionRequired: "「今回のイベントでこの方と交流しました」にチェックを入れてください。",
     scoreHelp: "1 点は今回の体験がよくなかったことを表します。通報は任意で、別に送信できます。",
     noMatch: "今後のマッチングについて相談", noMatchHelp: "評価や通報とは別の申請です。管理者が確認し、この申請だけでマッチング除外は確定しません。",
     reason: "理由・補足（任意）", submit: "マッチングに関する申請を送信", submitting: "送信中…", saved: "申請を受け付けました。管理者が確認します。", reasonTooLong: "理由は 1000 文字以内で入力してください。",
     pending: "確認待ち", resolved: "対応記録あり", closed: "終了", unavailable: "現在は新しい申請を送信できません。", history: "自分の申請記録",
   } : {
-    interaction: "我确认在本场活动中与这位玩家实际有过互动。",
-    interactionRequired: "请先确认与这位玩家在本场活动中实际有过互动。",
+    interaction: "本次活动我和 TA 有过互动",
+    interactionRequired: "请先勾选“本次活动我和 TA 有过互动”。",
     scoreHelp: "1分表示本次体验较差，不会自动举报；遇到不当行为可单独提交举报。",
     noMatch: "申请不再匹配", noMatchHelp: "此申请与评分、举报分开，由管理员核查处理。提交申请不会立即生效为拒配。",
     reason: "申请原因或补充说明（选填）", submit: "提交不再匹配申请", submitting: "提交中…", saved: "申请已提交，等待管理员核查。", reasonTooLong: "申请说明最多1000字。",

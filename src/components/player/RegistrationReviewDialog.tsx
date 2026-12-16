@@ -26,6 +26,7 @@ export function RegistrationReviewDialog({ open, roundId, fromParticipation = fa
         {blockers.map((blocker) => <li key={blocker.round_id} className="rounded-xl border p-3">
           <p className="break-words font-medium">{blocker.round_name}</p>
           <p className="mt-1 text-xs text-muted-foreground">{copy.ended}：{formatSurveyTime(blocker.ended_at, locale)}</p>
+          {blocker.comment_min_length ? <p className="mt-1 text-xs text-muted-foreground">{copy.commentRequired(blocker.comment_min_length)}</p> : null}
           <Link href={registrationReviewHref(blocker, { roundId, fromParticipation })} prefetch={false}
             className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
             {copy.review}<span className="sr-only">：{blocker.round_name}</span>

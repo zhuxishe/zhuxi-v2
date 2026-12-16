@@ -2,6 +2,14 @@
 
 本功能按活动版本分流。迁移 `20261117090302_unified_activity_peer_scores.sql` 将迁移时已经存在的每个活动（包括草稿）登记为旧版；只有此后新建活动使用统一单项规则。本文不是生产数据库已迁移的证明。
 
+## 2026-12-16 新建活动评语必填
+
+- 迁移 `20261216120000_required_peer_review_comment.sql` 之后新建的活动，每条评分须附 20 字以上评语。此前已有的活动（含草稿）继续选填，后续改名、开放、改期都不会切换。
+- 规则保存在 `private.round_review_versions.comment_min_length`（0 或 20），创建活动时确定，之后不可修改。评价版本名仍为 `unified_v2`。
+- 首尾空白不计，标点和表情按字符计。网页即时提示还差多少字，数据库对首次评分、修改、补评及附带举报的评分统一校验，不足时返回 `PEER_COMMENT_TOO_SHORT`。单独举报不受影响。
+- 发布顺序：先部署网页，再应用迁移。网页读不到该字段时按选填处理。
+- 隔离数据库测试：`supabase/audits/required-peer-review-comment-pglite.mjs`。
+
 ## 2026-11-23 新建活动规则
 
 新规则由迁移 `20261123103221_unified_peer_confirmation_and_requests.sql` 固定在活动创建时。迁移前已有的活动（包括草稿）继续使用各自的 `legacy` 或 `unified_v1` 规则，重开、补评、修改日期均沿用该活动版本。迁移后新建活动使用 `unified_v2`。

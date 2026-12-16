@@ -49,6 +49,20 @@ describe("event review page content", () => {
     expect(html).not.toContain("当前不能新增或修改评分")
   })
 
+  it("shows the required comment wording only for activities that carry the rule", () => {
+    const render = (commentMinLength?: number) => renderToStaticMarkup(createElement(ActivityReviewPageContent, {
+      context: { ...context, status: "closed", lateReview: true, reviewedCount: 0, settings: { ...context.settings, commentMinLength } },
+      locale: "zh", initialSelectedMemberId: "a",
+    }))
+    const required = render(20)
+    expect(required).toContain("必填")
+    expect(required).toContain("请写下本次与这位玩家相处或活动中的感受、建议（20 字以上）")
+    expect(required).toContain("需写 20 字以上评语")
+    expect(required).not.toContain("选填")
+    expect(render()).toContain("可以写下本次交流的感受、感谢或建议。")
+    expect(render()).not.toContain("必填")
+  })
+
   it("renders a scoped search, both identity fields and pagination", () => {
     const html = renderToStaticMarkup(createElement(ActivityReviewPageContent, { context, locale: "zh" }))
     expect(html).toContain("王小竹"); expect(html).toContain("竹叶"); expect(html).toContain("小溪")

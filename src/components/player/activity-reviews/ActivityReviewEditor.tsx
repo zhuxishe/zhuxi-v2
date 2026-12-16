@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { submitActivityReviewAction } from "@/app/app/matches/rounds/[roundId]/reviews/actions"
 import { activityReviewCopy, activityReviewErrorMessage, activityReviewV2Copy } from "@/lib/activity-reviews/copy"
 import type { ActivityReportCategory, ActivityReviewActionResult, ActivityReviewParticipant, ActivityReviewSystem, ActivityReviewPolicyVersion, SubmitActivityReviewInput } from "@/lib/activity-reviews/types"
+import { ACTIVITY_COMMENT_MAX_LENGTH, activityCommentLength, missingCommentLength, requiredCommentCopy } from "@/lib/activity-reviews/comment"
 import { ActivityReviewScorePicker } from "./ActivityReviewScorePicker"
 
 export type ActivityReviewAction = (input: SubmitActivityReviewInput) => Promise<ActivityReviewActionResult>
@@ -18,12 +19,13 @@ type Confirmation = { type: "report" | "one_point" } | { type: "submit"; kind: S
 const inputClass = "w-full rounded-xl border border-border bg-background px-3 py-3 text-sm leading-6 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
 const buttonClass = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
 
-export function ActivityReviewEditor({ roundId, participant, canReview, canReport, locale, lateReview = false, reviewSystem = "legacy", policyVersion,
+export function ActivityReviewEditor({ roundId, participant, canReview, canReport, locale, lateReview = false, reviewSystem = "legacy", policyVersion, commentMinLength = 0,
   action = submitActivityReviewAction, onSaved, draft, onDraftChange, onBusyChange, mode = "all", onCancel }: {
   roundId: string; participant: ActivityReviewParticipant; canReview: boolean; canReport: boolean; locale: string
   lateReview?: boolean
   reviewSystem?: ActivityReviewSystem
   policyVersion?: ActivityReviewPolicyVersion
+  commentMinLength?: number
   action?: ActivityReviewAction; onSaved?: (result: ActivityReviewActionResult) => void
   draft?: ActivityReviewDraft; onDraftChange?: (draft: ActivityReviewDraft) => void; onBusyChange?: (busy: boolean) => void
   mode?: "all" | "review" | "report"; onCancel?: () => void
@@ -50,6 +52,8 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
   const isV2 = policyVersion === "unified_v2"
   const v2copy = activityReviewV2Copy(locale)
   const [interactionConfirmed, setInteractionConfirmed] = useState(draft?.interactionConfirmed ?? participant.review?.interactionConfirmed ?? false)
+  const requiredCopy = commentMinLength > 0 ? requiredCommentCopy(locale, commentMinLength) : null
+  const missingLength = missingCommentLength(comment, commentMinLength)
   const onePointReview = !isV2 && score === 1 && mode !== "report"
 
   function persistDraft(change: Partial<ActivityReviewDraft>) {
@@ -79,6 +83,7 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
     if (includesReview && (score === null || score < 1 || score > 5 || !Number.isInteger(score * 2))) { showError(copy.errors.score); return }
     if (includesReview && isV2 && !interactionConfirmed) { showError(v2copy.interactionRequired); return }
     if (includesReview && Array.from(comment.trim()).length > 500) { showError(copy.errors.comment); return }
+    if (includesReview && requiredCopy && missingLength > 0) { showError(requiredCopy.tooShort(missingLength)); return }
     // Keep every legacy interaction unchanged. Only a unified review already
     // saved at one point may reuse its existing report for a comment-only edit.
     const reusesOnePointReport = reviewSystem === "unified" && review?.score === 1 && Boolean(report)
@@ -145,9 +150,12 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
     <ActivityReviewScorePicker value={score} onChange={(value) => { setScore(value); persistDraft({ score: value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} copy={copy} />
     {isV2 && <p className="text-xs leading-5 text-muted-foreground">{v2copy.scoreHelp}</p>}
     <div className="space-y-2">
-      <label htmlFor="activity-review-comment" className="flex items-center justify-between gap-3 text-sm font-semibold">{copy.comment}<span className="text-xs font-normal text-muted-foreground">{copy.optional}</span></label>
-      <textarea id="activity-review-comment" value={comment} onChange={(event) => { setComment(event.target.value); persistDraft({ comment: event.target.value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} maxLength={1000} rows={4} placeholder={copy.commentPlaceholder} className={inputClass} />
-      <p className={`text-right text-[11px] tabular-nums ${Array.from(comment).length > 500 ? "text-destructive" : "text-muted-foreground"}`}>{Array.from(comment).length} / 500</p>
+      <label htmlFor="activity-review-comment" className="flex items-center justify-between gap-3 text-sm font-semibold">{copy.comment}{requiredCopy
+        ? <span className="text-xs font-normal text-destructive">*{requiredCopy.required}</span>
+        : <span className="text-xs font-normal text-muted-foreground">{copy.optional}</span>}</label>
+      <textarea id="activity-review-comment" value={comment} onChange={(event) => { setComment(event.target.value); persistDraft({ comment: event.target.value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} maxLength={1000} rows={4} placeholder={requiredCopy?.placeholder ?? copy.commentPlaceholder} aria-required={requiredCopy ? true : undefined} aria-describedby={requiredCopy ? "activity-review-comment-count" : undefined} className={inputClass} />
+      {requiredCopy ? <p id="activity-review-comment-count" className={`text-right text-[11px] tabular-nums ${missingLength > 0 || activityCommentLength(comment) > ACTIVITY_COMMENT_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"}`}>{missingLength > 0 ? requiredCopy.remaining(missingLength) : `${activityCommentLength(comment)} / ${ACTIVITY_COMMENT_MAX_LENGTH}`}</p>
+        : <p className={`text-right text-[11px] tabular-nums ${Array.from(comment).length > 500 ? "text-destructive" : "text-muted-foreground"}`}>{Array.from(comment).length} / 500</p>}
     </div>
     {review && <p className="text-[11px] leading-5 text-muted-foreground">{copy.lastSaved} {formatActivityReviewTime(review.updatedAt, locale)}</p>}
     <p className="text-xs leading-5 text-muted-foreground">{review?.valid === false ? copy.invalidatedHint : canReview ? lateReview ? copy.lateEditingHint : copy.editingHint : copy.closedHint}</p>

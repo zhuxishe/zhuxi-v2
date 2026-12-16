@@ -71,6 +71,7 @@ export function activityReviewErrorMessage(error: string | undefined, locale: st
   if (/rate_limit/i.test(error ?? "")) return copy.errors.rateLimit
   if (/version|conflict|changed/i.test(error ?? "")) return copy.errors.conflict
   if (/closed|unavailable|eligible|forbidden|window|not_found/i.test(error ?? "")) return copy.errors.unavailable
+  if (/comment_too_short/i.test(error ?? "")) return locale === "ja" ? "コメントの文字数が足りません。ページを再読み込みして、必要な文字数を確認してください。" : "文字评价字数不够，请刷新页面查看字数要求后再保存。"
   if (/score/i.test(error ?? "")) return copy.errors.score
   if (/comment/i.test(error ?? "")) return copy.errors.comment
   if (/report|detail|supplement/i.test(error ?? "")) return copy.errors.report

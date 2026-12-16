@@ -4,6 +4,8 @@ export interface RegistrationReviewBlocker {
   purpose: "matching" | "registration"
   ended_at: string
   review_href: string
+  /** Present only when that activity requires a written comment. */
+  comment_min_length?: number
 }
 
 export interface RegistrationReviewGate {
@@ -39,6 +41,8 @@ export function parseRegistrationReviewGate(value: unknown): RegistrationReviewG
     }
     seen.add(row.round_id)
     return { round_id: row.round_id, round_name: row.round_name, purpose: row.purpose,
-      ended_at: row.ended_at, review_href: row.review_href }
+      ended_at: row.ended_at, review_href: row.review_href,
+      ...(typeof row.comment_min_length === "number" && Number.isSafeInteger(row.comment_min_length) && row.comment_min_length > 0
+        ? { comment_min_length: row.comment_min_length } : {}) }
   }) }
 }

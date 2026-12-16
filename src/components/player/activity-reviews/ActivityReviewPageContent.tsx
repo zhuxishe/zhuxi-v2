@@ -5,6 +5,7 @@ import { useState } from "react"
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Search, Users } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { activityReviewCopy, activityReviewV2Copy } from "@/lib/activity-reviews/copy"
+import { requiredCommentCopy } from "@/lib/activity-reviews/comment"
 import type { ActivityReviewActionResult, ActivityReviewContext, ActivityNoMatchRequest as NoMatchRequest } from "@/lib/activity-reviews/types"
 import { ActivityNoMatchRequest } from "./ActivityNoMatchRequest"
 import { ActivityReviewEditor, formatActivityReviewTime, type ActivityReviewAction, type ActivityReviewDraft } from "./ActivityReviewEditor"
@@ -25,6 +26,7 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
   const [historySuccess, setHistorySuccess] = useState<string | null>(null)
   const [requestUpdates, setRequestUpdates] = useState<Record<string, NoMatchRequest>>({})
   const isV2 = (context.policyVersion ?? context.settings.policyVersion) === "unified_v2"
+  const commentMinLength = context.settings.commentMinLength ?? 0
   const v2copy = activityReviewV2Copy(locale)
   const requests = new Map((context.ownNoMatchRequests ?? []).map(request => [request.targetMemberId, request]))
   for (const request of Object.values(requestUpdates)) {
@@ -108,7 +110,7 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{copy.privacy}</p>
     </div>
     {!context.eligible || context.status === "unavailable" ? <p role="status" className="rounded-2xl border border-dashed border-border p-5 text-sm leading-6 text-muted-foreground">{copy.unavailableHint}</p> : <>
-      {context.lateReview ? <p role="status" className="rounded-xl bg-primary/5 p-3 text-xs leading-5 text-muted-foreground">{canReview ? copy.lateHint : copy.lateSavedHint}</p>
+      {context.lateReview ? <p role="status" className="rounded-xl bg-primary/5 p-3 text-xs leading-5 text-muted-foreground">{canReview ? commentMinLength > 0 ? requiredCommentCopy(locale, commentMinLength).lateHint : copy.lateHint : copy.lateSavedHint}</p>
         : !canReview && <p role="status" className="rounded-xl bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">{copy.closedHint}</p>}
       <section aria-labelledby="activity-review-participants" className="space-y-3">
         <div className="flex items-center justify-between gap-2"><h2 id="activity-review-participants" className="text-base font-semibold">{copy.select}</h2><span className="text-xs text-muted-foreground">{copy.participants(context.participantCount)}</span></div>
@@ -132,7 +134,7 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
           {context.page < pages ? <Link href={pageHref(context.page + 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-primary">{copy.next}<ChevronRight className="size-4" aria-hidden="true" /></Link> : <span />}
         </nav>}
       </section>
-      {!historySelection && (selected ? <ActivityReviewEditor key={selected.memberId} roundId={context.roundId} participant={selected} canReview={canReview} canReport={context.canReport} lateReview={context.lateReview} reviewSystem={context.reviewSystem ?? context.settings.reviewSystem} policyVersion={context.policyVersion ?? context.settings.policyVersion} locale={locale} action={action}
+      {!historySelection && (selected ? <ActivityReviewEditor key={selected.memberId} roundId={context.roundId} participant={selected} canReview={canReview} canReport={context.canReport} lateReview={context.lateReview} reviewSystem={context.reviewSystem ?? context.settings.reviewSystem} policyVersion={context.policyVersion ?? context.settings.policyVersion} commentMinLength={commentMinLength} locale={locale} action={action}
         draft={drafts[selected.memberId]} onDraftChange={(draft) => setDrafts((previous) => ({ ...previous, [selected.memberId]: draft }))} onBusyChange={setEditorBusy}
         onSaved={(result) => saveResult(selected.memberId, result)} />
         : participants.length > 0 && <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/20 p-5 text-center"><p className="text-sm font-medium">{copy.choose}</p><p className="text-xs leading-5 text-muted-foreground">{copy.chooseHint}</p></div>)}
@@ -146,7 +148,7 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
         <DialogTitle className="text-base font-semibold">{historySelection?.kind === "review" ? copy.editReview : historyParticipant?.report?.status === "pending" ? copy.editReport : copy.reportCorrect}</DialogTitle>
         <DialogDescription className="break-words text-sm">{historyParticipant?.fullName || copy.historyUnavailable}{historyParticipant?.nickname ? ` · ${historyParticipant.nickname}` : ""}</DialogDescription>
         {historySelection && historyParticipant && <ActivityReviewEditor key={`${historySelection.memberId}:${historySelection.kind}`} roundId={context.roundId} participant={historyParticipant}
-          canReview={historyTarget?.canReview ?? false} canReport={historyTarget?.canReport ?? false} reviewSystem={context.reviewSystem ?? context.settings.reviewSystem} policyVersion={context.policyVersion ?? context.settings.policyVersion} locale={locale} action={action} mode={historySelection.kind} onBusyChange={setEditorBusy} onCancel={closeHistory}
+          canReview={historyTarget?.canReview ?? false} canReport={historyTarget?.canReport ?? false} reviewSystem={context.reviewSystem ?? context.settings.reviewSystem} policyVersion={context.policyVersion ?? context.settings.policyVersion} commentMinLength={commentMinLength} locale={locale} action={action} mode={historySelection.kind} onBusyChange={setEditorBusy} onCancel={closeHistory}
           onSaved={(result) => {
             saveResult(historySelection.memberId, result)
             setHistorySuccess(result.report ? !historyParticipant.report ? copy.reportSubmitted : historyParticipant.report.status === "pending" ? copy.reportUpdated : copy.reportSupplementSaved : copy.updated)

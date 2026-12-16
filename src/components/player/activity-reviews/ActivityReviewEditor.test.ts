@@ -81,6 +81,24 @@ describe("event review editor submission boundaries", () => {
     expect(mocks.action.mock.calls[0][0]).not.toHaveProperty("report")
   })
 
+  it("blocks a score until the required comment is long enough and keeps what was typed", async () => {
+    const overrides = { policyVersion: "unified_v2" as const, commentMinLength: 20 }
+    const count = () => find(render(overrides), props => props.id === "activity-review-comment-count")?.children
+    find(render(overrides), props => props.value === null && Boolean(props.onChange))?.onChange?.(4)
+    find(render(overrides), props => props.type === "checkbox")?.onChange?.({ target: { checked: true } })
+    setField("activity-review-comment", "字".repeat(8), render(overrides))
+    expect(count()).toBe("还差 12 字")
+    expect(button("保存评价", render(overrides)).disabled).toBe(false)
+    await button("保存评价", render(overrides)).onClick()
+    expect(mocks.action).not.toHaveBeenCalled()
+    expect(find(render(overrides), props => props.role === "alert")?.children).toBe("文字评价至少写 20 字，还差 12 字。")
+    expect(find(render(overrides), props => props.id === "activity-review-comment")?.value).toBe("字".repeat(8))
+    setField("activity-review-comment", "字".repeat(20), render(overrides))
+    expect(count()).toBe("20 / 500")
+    await button("保存评价", render(overrides)).onClick()
+    expect(mocks.action.mock.calls[0][0]).toMatchObject({ review: { score: 4, comment: "字".repeat(20) } })
+  })
+
   it("leaves the legacy and pre-existing v1 forms without a new interaction checkbox", () => {
     for (const policyVersion of ["legacy", "unified_v1"] as const) {
       expect(find(render({ policyVersion }), props => props.type === "checkbox")).toBeUndefined()

@@ -13,7 +13,7 @@ function reviewSystem(value: unknown): ActivityReviewSystem {
 }
 export function mapReviewSettings(value: unknown): ActivityReviewSettings {
   const r = record(value)
-  return { policyVersion: mapReviewPolicy(r.review_policy, reviewSystem(r.review_system)), reviewSystem: reviewSystem(r.review_system), enabled: r.enabled === true, autoIncludeRegistered: r.auto_include_registered !== false, autoIncludeSupported: r.auto_include_supported !== false, opensAt: nullable(r.opens_at), closesAt: nullable(r.closes_at), openedAt: nullable(r.opened_at), rosterConfirmed: r.roster_confirmed === true, version: number(r.version) }
+  return { policyVersion: mapReviewPolicy(r.review_policy, reviewSystem(r.review_system)), reviewSystem: reviewSystem(r.review_system), enabled: r.enabled === true, autoIncludeRegistered: r.auto_include_registered !== false, autoIncludeSupported: r.auto_include_supported !== false, opensAt: nullable(r.opens_at), closesAt: nullable(r.closes_at), openedAt: nullable(r.opened_at), rosterConfirmed: r.roster_confirmed === true, version: number(r.version), ...(number(r.comment_min_length) > 0 ? { commentMinLength: number(r.comment_min_length) } : {}) }
 }
 export function mapReviewPolicy(value: unknown, system: ActivityReviewSystem = "legacy"): ActivityReviewPolicyVersion {
   if (value === undefined || value === null) return system === "unified" ? "unified_v1" : "legacy"

@@ -7,6 +7,7 @@ export type ActivityReportStatus = "pending" | "reviewing" | "resolved" | "dismi
 export interface ActivityReviewSettings {
   policyVersion?: ActivityReviewPolicyVersion
   reviewSystem?: ActivityReviewSystem
+  commentMinLength?: number
   enabled: boolean
   autoIncludeRegistered?: boolean
   autoIncludeSupported?: boolean

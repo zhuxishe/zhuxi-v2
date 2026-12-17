@@ -8,8 +8,8 @@ vi.mock("react", async (original) => ({ ...await original<typeof import("react")
 vi.mock("@/app/app/matches/rounds/[roundId]/reviews/actions", () => ({ submitActivityReviewAction: mocks.action }))
 import { ActivityReviewEditor, type ActivityReviewDraft } from "./ActivityReviewEditor"
 
-type Props = { children?: ReactNode; id?: string; type?: string; checked?: boolean; value?: unknown; disabled?: boolean; open?: boolean; role?: string;
-  onClick?: () => void | Promise<void>; onChange?: (event: unknown) => void; onOpenChange?: (value: boolean) => void; "aria-expanded"?: boolean }
+type Props = { children?: ReactNode; id?: string; className?: string; type?: string; checked?: boolean; value?: unknown; disabled?: boolean; open?: boolean; role?: string;
+  onClick?: () => void | Promise<void>; onChange?: (event: unknown) => void; onOpenChange?: (value: boolean) => void; "aria-expanded"?: boolean; "aria-busy"?: boolean }
 function find(node: ReactNode, predicate: (props: Props) => boolean): Props | undefined {
   if (Array.isArray(node)) return node.map((child) => find(child, predicate)).find(Boolean)
   if (!isValidElement<Props>(node)) return
@@ -27,6 +27,11 @@ function button(text: string, tree = render()) {
   const props = find(tree, (props) => props.children === text && Boolean(props.onClick))
   if (!props?.onClick) throw new Error(`Missing ${text}`)
   return props as Props & { onClick: () => void | Promise<void> }
+}
+function text(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(text).join("")
+  return isValidElement<Props>(node) ? text(node.props.children) : ""
 }
 function setField(id: string, value: string, tree = render()) { find(tree, (props) => props.id === id)?.onChange?.({ target: { value } }) }
 async function openReport(tree = render()) {
@@ -87,14 +92,24 @@ describe("event review editor submission boundaries", () => {
     find(render(overrides), props => props.value === null && Boolean(props.onChange))?.onChange?.(4)
     find(render(overrides), props => props.type === "checkbox")?.onChange?.({ target: { checked: true } })
     setField("activity-review-comment", "字".repeat(8), render(overrides))
+    const countClass = () => find(render(overrides), props => props.id === "activity-review-comment-count")?.className
     expect(count()).toBe("还差 12 字")
+    expect(countClass()).not.toContain("text-destructive")
     expect(button("保存评价", render(overrides)).disabled).toBe(false)
     await button("保存评价", render(overrides)).onClick()
     expect(mocks.action).not.toHaveBeenCalled()
     expect(find(render(overrides), props => props.role === "alert")).toBeUndefined()
+    expect(countClass()).toContain("text-destructive")
     expect(find(render(overrides), props => props.id === "activity-review-comment")?.value).toBe("字".repeat(8))
+    setField("activity-review-comment", "字".repeat(12), render(overrides))
+    expect(count()).toBe("还差 8 字")
+    expect(countClass()).toContain("text-destructive")
     setField("activity-review-comment", "字".repeat(20), render(overrides))
     expect(count()).toBe("20 / 500")
+    expect(countClass()).not.toContain("text-destructive")
+    setField("activity-review-comment", "字".repeat(19), render(overrides))
+    expect(countClass()).not.toContain("text-destructive")
+    setField("activity-review-comment", "字".repeat(20), render(overrides))
     await button("保存评价", render(overrides)).onClick()
     expect(mocks.action.mock.calls[0][0]).toMatchObject({ review: { score: 4, comment: "字".repeat(20) } })
   })
@@ -146,8 +161,10 @@ describe("event review editor submission boundaries", () => {
     find(render(), (props) => props.value === null && Boolean(props.onChange))?.onChange?.(4.5)
     await button("保存评价").onClick()
     expect(find(render(), (props) => props.role === "alert")?.children).toContain("网络异常")
+    vi.useFakeTimers()
     await button("保存评价").onClick()
     expect(mocks.action.mock.calls[0][0].requestId).toBe(mocks.action.mock.calls[1][0].requestId)
+    vi.advanceTimersByTime(2000); vi.useRealTimers()
     await button("更新评价").onClick()
     expect(mocks.action.mock.calls[2][0].review.expectedVersion).toBe(1)
     expect(mocks.action.mock.calls[2][0].requestId).not.toBe(mocks.action.mock.calls[1][0].requestId)
@@ -160,6 +177,33 @@ describe("event review editor submission boundaries", () => {
     await button("保存评价").onClick()
     expect(find(render(), (props) => props.role === "alert")?.children).toContain("其他页面更新")
     expect(find(render(), (props) => props.id === "activity-review-comment")?.value).toBe("保留我的修改")
+  })
+
+  it("confirms a rating save under its button and blocks a repeat save for two seconds", async () => {
+    vi.useFakeTimers()
+    const status = () => find(render(), props => props.role === "status")
+    const saveButton = () => find(render(), props => props["aria-busy"] !== undefined && Boolean(props.onClick) && /保存|更新/.test(text(props.children)))
+    mocks.action.mockResolvedValue({ success: true, review: { ...review, version: 1 } })
+    find(render(), (props) => props.value === null && Boolean(props.onChange))?.onChange?.(4.5)
+    await button("保存评价").onClick()
+    expect(text(status()?.children)).toBe("评价已保存截止前仍可修改；修改后点「更新评价」。")
+    expect(text(saveButton()?.children)).toBe("已保存")
+    expect(saveButton()?.disabled).toBe(true)
+    vi.advanceTimersByTime(2000)
+    expect(button("更新评价").disabled).toBe(false)
+    expect(status()).toBeDefined()
+    await button("更新评价").onClick()
+    expect(text(status()?.children)).toContain("评价已更新")
+    setField("activity-review-comment", "改一下评论")
+    expect(status()).toBeUndefined()
+    vi.useRealTimers()
+  })
+
+  it("omits the edit hint after a late rating closes further edits", async () => {
+    mocks.action.mockResolvedValue({ success: true, review: { ...review, version: 1 } })
+    find(render({ lateReview: true }), (props) => props.value === null && Boolean(props.onChange))?.onChange?.(4.5)
+    await button("保存评价", render({ lateReview: true })).onClick()
+    expect(text(find(render({ lateReview: true }), props => props.role === "status")?.children)).toBe("评价已保存")
   })
 
   it("ignores repeated clicks while a submission is pending", async () => {

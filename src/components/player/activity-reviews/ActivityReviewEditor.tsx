@@ -43,6 +43,12 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
   const [busy, setBusy] = useState<SaveKind | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  // A rating-only save is confirmed right under its button, where the player is looking.
+  const [reviewSaved, setReviewSaved] = useState<string | null>(null)
+  const [justSaved, setJustSaved] = useState(false)
+  const [commentAttempted, setCommentAttempted] = useState(false)
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reviewStatusRef = useRef<HTMLParagraphElement>(null)
   const inFlight = useRef(false)
   const retry = useRef<{ signature: string; requestId: string } | null>(null)
   const reportDetailRef = useRef<HTMLTextAreaElement>(null)
@@ -67,6 +73,16 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
       errorRef.current?.focus({ preventScroll: true })
     })
   }
+  function showReviewSaved(message: string) {
+    setReviewSaved(message); setJustSaved(true)
+    if (savedTimer.current) clearTimeout(savedTimer.current)
+    savedTimer.current = setTimeout(() => setJustSaved(false), 2000)
+    requestAnimationFrame(() => reviewStatusRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }))
+  }
+  function changeComment(value: string) {
+    setComment(value); setReviewSaved(null); persistDraft({ comment: value })
+    if (missingCommentLength(value, commentMinLength) === 0) setCommentAttempted(false)
+  }
   function toggleReport() {
     if (report || reportOpen) { setReportOpen(!reportOpen); persistDraft({ reportOpen: !reportOpen }) }
     else setConfirmation({ type: "report" })
@@ -79,13 +95,13 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
     const usesSupplement = kind === "supplement" || kind === "combined_supplement"
     if ((includesReview && (!canReview || review?.valid === false)) || (includesReport && !canReport)) return
     if (kind === "edit_report" && report?.status !== "pending") return
-    setError(null); setSuccess(null)
+    setError(null); setSuccess(null); setReviewSaved(null)
     if (usesSupplement && report && report.supplements.length >= 50) { showError(copy.reportSupplementLimit); return }
     if (includesReview && (score === null || score < 1 || score > 5 || !Number.isInteger(score * 2))) { showError(copy.errors.score); return }
     if (includesReview && isV2 && !interactionConfirmed) { showError(v2copy.interactionRequired); return }
     if (includesReview && Array.from(comment.trim()).length > 500) { showError(copy.errors.comment); return }
     // The counter beside the field already explains what is missing.
-    if (includesReview && missingLength > 0) { commentRef.current?.focus(); return }
+    if (includesReview && missingLength > 0) { setCommentAttempted(true); commentRef.current?.focus(); return }
     // Keep every legacy interaction unchanged. Only a unified review already
     // saved at one point may reuse its existing report for a comment-only edit.
     const reusesOnePointReport = reviewSystem === "unified" && review?.score === 1 && Boolean(report)
@@ -113,7 +129,8 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
       if (result.review) { setReview(result.review); setScore(result.review.score); setComment(result.review.comment) }
       if (result.report) { setReport(result.report); setCategory(result.report.category); setDetail(result.report.detail); setSupplement(""); setReportOpen(true) }
       persistDraft({ ...(result.review ? { score: result.review.score, comment: result.review.comment } : {}), ...(result.report ? { category: result.report.category, detail: result.report.detail, supplement: "", reportOpen: true } : {}) })
-      setSuccess(kind === "supplement" ? copy.reportSupplementSaved : kind === "edit_report" ? copy.reportUpdated : includesReport ? copy.reportSubmitted : review ? copy.updated : copy.saved)
+      if (kind === "review") showReviewSaved(review ? copy.updated : copy.saved)
+      else setSuccess(kind === "supplement" ? copy.reportSupplementSaved : kind === "edit_report" ? copy.reportUpdated : includesReport ? copy.reportSubmitted : review ? copy.updated : copy.saved)
       onSaved?.(result)
     } catch { showError(copy.errors.network) }
     finally { inFlight.current = false; setBusy(null); onBusyChange?.(false) }
@@ -148,22 +165,24 @@ export function ActivityReviewEditor({ roundId, participant, canReview, canRepor
     </header>}
 
     {mode !== "report" && <>
-    {isV2 && <label className="flex items-start gap-3 rounded-xl bg-primary/5 p-3 text-sm leading-6"><input type="checkbox" checked={interactionConfirmed} disabled={!canReview || review?.valid === false || Boolean(busy)} onChange={event => { setInteractionConfirmed(event.target.checked); persistDraft({ interactionConfirmed: event.target.checked }) }} className="mt-1 size-4 shrink-0" />{v2copy.interaction}</label>}
-    <ActivityReviewScorePicker value={score} onChange={(value) => { setScore(value); persistDraft({ score: value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} copy={copy} />
+    {isV2 && <label className="flex items-start gap-3 rounded-xl bg-primary/5 p-3 text-sm leading-6"><input type="checkbox" checked={interactionConfirmed} disabled={!canReview || review?.valid === false || Boolean(busy)} onChange={event => { setInteractionConfirmed(event.target.checked); setReviewSaved(null); persistDraft({ interactionConfirmed: event.target.checked }) }} className="mt-1 size-4 shrink-0" />{v2copy.interaction}</label>}
+    <ActivityReviewScorePicker value={score} onChange={(value) => { setScore(value); setReviewSaved(null); persistDraft({ score: value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} copy={copy} />
     {isV2 && <p className="text-xs leading-5 text-muted-foreground">{v2copy.scoreHelp}</p>}
     <div className="space-y-2">
       <label htmlFor="activity-review-comment" className="flex items-center justify-between gap-3 text-sm font-semibold">{copy.comment}{requiredCopy
         ? <span className="text-xs font-normal text-destructive">*{requiredCopy.required}</span>
         : <span className="text-xs font-normal text-muted-foreground">{copy.optional}</span>}</label>
-      <textarea id="activity-review-comment" ref={commentRef} value={comment} onChange={(event) => { setComment(event.target.value); persistDraft({ comment: event.target.value }) }} disabled={!canReview || review?.valid === false || Boolean(busy)} maxLength={1000} rows={4} placeholder={requiredCopy?.placeholder ?? copy.commentPlaceholder} aria-required={requiredCopy ? true : undefined} aria-describedby={requiredCopy ? "activity-review-comment-count" : undefined} className={inputClass} />
-      {requiredCopy ? <p id="activity-review-comment-count" className={`text-right text-[11px] tabular-nums ${activityCommentLength(comment) > ACTIVITY_COMMENT_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"}`}>{missingLength > 0 ? requiredCopy.remaining(missingLength) : `${activityCommentLength(comment)} / ${ACTIVITY_COMMENT_MAX_LENGTH}`}</p>
+      <textarea id="activity-review-comment" ref={commentRef} value={comment} onChange={(event) => changeComment(event.target.value)} disabled={!canReview || review?.valid === false || Boolean(busy)} maxLength={1000} rows={4} placeholder={requiredCopy?.placeholder ?? copy.commentPlaceholder} aria-required={requiredCopy ? true : undefined} aria-invalid={commentAttempted && missingLength > 0 ? true : undefined} aria-describedby={requiredCopy ? "activity-review-comment-count" : undefined} className={inputClass} />
+      {requiredCopy ? <p id="activity-review-comment-count" className={`text-right text-[11px] tabular-nums ${activityCommentLength(comment) > ACTIVITY_COMMENT_MAX_LENGTH ? "text-destructive" : commentAttempted && missingLength > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{missingLength > 0 ? requiredCopy.remaining(missingLength) : `${activityCommentLength(comment)} / ${ACTIVITY_COMMENT_MAX_LENGTH}`}</p>
         : <p className={`text-right text-[11px] tabular-nums ${Array.from(comment).length > 500 ? "text-destructive" : "text-muted-foreground"}`}>{Array.from(comment).length} / 500</p>}
     </div>
     {review && <p className="text-[11px] leading-5 text-muted-foreground">{copy.lastSaved} {formatActivityReviewTime(review.updatedAt, locale)}</p>}
     <p className="text-xs leading-5 text-muted-foreground">{review?.valid === false ? copy.invalidatedHint : canReview ? lateReview ? copy.lateEditingHint : copy.editingHint : copy.closedHint}</p>
-    {canReview && review?.valid !== false && <button type="button" onClick={() => save("review")} disabled={Boolean(busy) || score === null || Array.from(comment.trim()).length > 500} aria-busy={busy === "review"} className={`${buttonClass} w-full bg-primary text-primary-foreground`}>
-      {busy === "review" ? copy.saving : review ? copy.update : copy.save}
+    {canReview && review?.valid !== false && <button type="button" onClick={() => save("review")} disabled={Boolean(busy) || justSaved || score === null || Array.from(comment.trim()).length > 500} aria-busy={busy === "review"} className={`${buttonClass} w-full bg-primary text-primary-foreground ${justSaved ? "disabled:cursor-default disabled:opacity-100!" : ""}`}>
+      {busy === "review" ? copy.saving : justSaved ? <><Check className="size-4" aria-hidden="true" />{copy.savedButton}</> : review ? copy.update : copy.save}
     </button>}
+    {reviewSaved && <p ref={reviewStatusRef} role="status" className="flex scroll-mb-32 items-start gap-2 rounded-xl bg-primary/7 p-3 text-sm leading-6 text-primary"><Check className="mt-1 size-4 shrink-0" aria-hidden="true" />
+      <span>{reviewSaved}{canReview && !lateReview && <span className="block text-xs leading-5 text-primary/80">{copy.savedHint}</span>}</span></p>}
     </>}
 
     {(mode !== "review" || reportOpen) && <div className={mode !== "report" ? "space-y-3 border-t border-border pt-4" : "space-y-3"}>

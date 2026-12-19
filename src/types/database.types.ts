@@ -3296,6 +3296,58 @@ export type Database = {
       }
       get_my_match_captain_results: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_matching_publications: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_decide_member_application: {
+        Args: {
+          p_member_id: string
+          p_status: string
+          p_reason: string
+          p_expected_updated_at: string
+          p_expected_status: string
+          p_expected_ignored_at: string | null
+        }
+        Returns: Json
+      }
+      admin_list_member_review_directory: {
+        Args: {
+          p_page?: number
+          p_page_size?: number
+          p_search?: string | null
+          p_status?: string | null
+          p_account_status?: string | null
+          p_profile_stage?: string | null
+          p_record_source?: string | null
+          p_schools?: string[] | null
+          p_sort?: string
+          p_school_order?: string
+          p_summary?: boolean
+        }
+        Returns: Json
+      }
+      admin_preview_member_restore: {
+        Args: { p_member_id: string; p_event_id: number | string }
+        Returns: Json
+      }
+      admin_restore_member_section_checked: {
+        Args: {
+          p_member_id: string
+          p_event_id: number | string
+          p_reason: string
+          p_expected_updated_at: string
+          p_preview_token: string
+          p_confirm_full: boolean
+        }
+        Returns: Json
+      }
+      admin_save_member_interview: {
+        Args: {
+          p_member_id: string
+          p_evaluation: Json
+          p_reason: string
+          p_expected_updated_at: string
+          p_date_change?: Json
+        }
+        Returns: Json
+      }
       admin_approve_pending_application: {
         Args: { p_member_id: string; p_reason: string; p_expected_updated_at: string }
         Returns: Json

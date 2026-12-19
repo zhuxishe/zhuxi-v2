@@ -6,9 +6,10 @@ import { MemberStatusBadge } from "./MemberStatusBadge"
 import { memberDisplayLabel } from "./member-center-utils"
 import { MemberSortHeader } from "./MemberSortHeader"
 import { MemberSchoolFilter } from "./MemberSchoolFilter"
+import type { ReviewStatus } from "@/lib/member-master/review-status"
 
 interface Props {
-  members: MemberDirectoryItem[]
+  members: (MemberDirectoryItem & { reviewStatus: ReviewStatus | null })[]
   canViewHighRisk: boolean
   redactedFields: string[]
   schools: MemberSchoolOption[]
@@ -46,7 +47,7 @@ export function MemberTable({ members, canViewHighRisk, redactedFields, schools,
             </th>
             <th className="px-4 py-3 font-medium text-muted-foreground">登录账号绑定</th>
             <th className="px-4 py-3 font-medium text-muted-foreground">来源</th>
-            <th className="px-4 py-3 font-medium text-muted-foreground">账号 / 资料 / 审批</th>
+            <th className="px-4 py-3 font-medium text-muted-foreground">账号 / 资料 / 申请</th>
             <MemberSortHeader label="会员编号" column="number" sort={sort} disabled={!highRiskVisible} />
             <MemberSortHeader label="更新时间" column="updated" sort={sort} />
             <th className="px-4 py-3 text-right font-medium text-muted-foreground">操作</th>
@@ -88,8 +89,10 @@ export function MemberTable({ members, canViewHighRisk, redactedFields, schools,
               <td className="px-4 py-3">
                 <div className="flex max-w-64 flex-wrap gap-1.5">
                   <StateBadge value={member.accountStatus} fallback="账号未设置" />
-                  <StateBadge value={member.profileStage} fallback="资料未开始" />
-                  <MemberStatusBadge status={member.status} />
+                  {member.profileStage !== member.reviewStatus && (
+                    <StateBadge value={member.profileStage === "not_started" ? "未填写" : member.profileStage} fallback="阶段未知" />
+                  )}
+                  <MemberStatusBadge status={member.status} reviewStatus={member.reviewStatus} />
                 </div>
               </td>
               <td className="px-4 py-3 font-mono text-xs">{highRiskVisible ? member.memberNumber ?? "未分配" : <span className="font-sans text-amber-700">因权限隐藏</span>}</td>

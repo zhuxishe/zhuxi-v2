@@ -16,6 +16,8 @@ const member: PendingApplicationItem = {
   createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-10-02T00:00:00.123456Z", blockReason: null,
 }
 
+const selection = (ids: string[]) => ids.map(id => ({ id, updatedAt: member.updatedAt }))
+
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.admin.mockResolvedValue({ id: "admin" })
@@ -32,14 +34,14 @@ beforeEach(() => {
 describe("quick approval of pending applications", () => {
   it("requires administrator permission before reading or writing applicants", async () => {
     mocks.admin.mockRejectedValue(new Error("not admin"))
-    await expect(approvePendingApplications([id], "面试复核通过")).rejects.toThrow("not admin")
+    await expect(approvePendingApplications(selection([id]), "面试复核通过")).rejects.toThrow("not admin")
     expect(mocks.read).not.toHaveBeenCalled()
     expect(mocks.server).not.toHaveBeenCalled()
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
 
   it.each(["", "   ", "通过", "字".repeat(501), "😀".repeat(501)])("rejects an invalid audit reason", async (reason) => {
-    expect((await approvePendingApplications([id], reason)).error).toContain("4–500")
+    expect((await approvePendingApplications(selection([id]), reason)).error).toContain("4–500")
     expect(mocks.read).not.toHaveBeenCalled()
     expect(mocks.server).not.toHaveBeenCalled()
     expect(mocks.rpc).not.toHaveBeenCalled()
@@ -48,17 +50,29 @@ describe("quick approval of pending applications", () => {
   it("validates untrusted argument types, empty selection, UUIDs and the 50-person limit", async () => {
     const tooMany = Array.from({ length: 51 }, (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`)
     for (const ids of [[], ["not-a-uuid"], tooMany, [null] as unknown as string[], null as unknown as string[]]) {
-      expect((await approvePendingApplications(ids, "面试复核通过")).error).toBeTruthy()
+      expect((await approvePendingApplications(ids as unknown as { id: string; updatedAt: string }[], "面试复核通过")).error).toBeTruthy()
     }
-    expect((await approvePendingApplications([id], null as unknown as string)).error).toBeTruthy()
+    expect((await approvePendingApplications(selection([id]), null as unknown as string)).error).toBeTruthy()
     expect(mocks.read).not.toHaveBeenCalled()
     expect(mocks.server).not.toHaveBeenCalled()
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
 
-  it("normalizes and deduplicates UUIDs and writes the exact re-read version with the trimmed reason", async () => {
+  it("rejects stale, missing, inconsistent and oversized displayed selections", async () => {
+    const stale = { id, updatedAt: "2026-10-02T00:00:00.123455Z" }
+    const result = await approvePendingApplications([stale], "已完成核对")
+    expect(result.results?.[0].error).toContain("重新核对")
+    expect((await approvePendingApplications([...selection([id]), stale], "已完成核对")).error).toContain("不同版本")
+    expect((await approvePendingApplications([{ id, updatedAt: "" }], "已完成核对")).error).toContain("版本")
+    const huge = Array.from({ length: 51 }, (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`)
+    expect((await approvePendingApplications(selection(huge), "已完成核对")).error).toContain("50")
+    expect((await approvePendingApplications(selection(["bad"]), "已完成核对")).error).toContain("无效")
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+
+  it("normalizes and deduplicates UUIDs and writes the exact displayed version with the trimmed reason", async () => {
     const mixedCaseId = "aaaaaaaa-1111-4111-8111-111111111111"
-    const result = await approvePendingApplications([mixedCaseId, mixedCaseId.toUpperCase()], "  面试复核通过  ")
+    const result = await approvePendingApplications(selection([mixedCaseId, mixedCaseId.toUpperCase()]), "  面试复核通过  ")
     expect(result.results).toEqual([{ id: mixedCaseId, success: true }])
     expect(mocks.server).toHaveBeenCalledOnce()
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("admin_approve_pending_application", {
@@ -70,12 +84,12 @@ describe("quick approval of pending applications", () => {
   })
 
   it("uses Unicode code points for the existing database reason limit", async () => {
-    expect((await approvePendingApplications([id], "😀".repeat(500))).results?.[0].success).toBe(true)
+    expect((await approvePendingApplications(selection([id]), "😀".repeat(500))).results?.[0].success).toBe(true)
   })
 
   it("rejects non-candidates and incomplete registrations without calling the approval RPC", async () => {
     mocks.read.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...member, blockReason: "注册必填资料不完整" })
-    const result = await approvePendingApplications([id, other], "面试复核通过")
+    const result = await approvePendingApplications(selection([id, other]), "面试复核通过")
     expect(result.results).toEqual([
       { id, success: false, error: "该申请已处理或不再符合待审核条件，请刷新名单" },
       { id: other, success: false, error: "注册必填资料不完整" },
@@ -88,9 +102,9 @@ describe("quick approval of pending applications", () => {
   it("reports a version conflict without overwriting a concurrent update or hiding another success", async () => {
     mocks.rpc.mockImplementation(async (_name: string, { p_member_id }: { p_member_id: string }) => {
       if (p_member_id === other) return { data: null, error: { message: "MEMBER_MASTER_VERSION_CONFLICT" } }
-      return { data: { member_id: p_member_id, section: "application", data: { status: "approved" } }, error: null }
+      return { data: { member_id: p_member_id, section: "application", event_id: 1, data: { status: "approved" } }, error: null }
     })
-    const result = await approvePendingApplications([id, other], "面试复核通过")
+    const result = await approvePendingApplications(selection([id, other]), "面试复核通过")
     expect(result.results).toEqual([
       { id, success: true },
       { id: other, success: false, error: "资料已被其他管理员更新，请刷新后重试" },
@@ -102,7 +116,7 @@ describe("quick approval of pending applications", () => {
   it("retains per-member read and database failures while continuing the rest of the batch", async () => {
     mocks.read.mockRejectedValueOnce(new Error("read failed"))
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "MEMBER_PROFILE_SUBMISSION_REQUIRED" } })
-    const result = await approvePendingApplications([id, other], "面试复核通过")
+    const result = await approvePendingApplications(selection([id, other]), "面试复核通过")
     expect(result.results?.map((entry) => entry.success)).toEqual([false, false])
     expect(result.results?.[1].error).toContain("注册资料尚未完整提交")
     expect(mocks.rpc).toHaveBeenCalledOnce()
@@ -113,10 +127,10 @@ describe("quick approval of pending applications", () => {
     mocks.read.mockImplementation(async (selectedId: string) => remaining.has(selectedId) ? member : null)
     mocks.rpc.mockImplementation(async (_name: string, { p_member_id }: { p_member_id: string }) => {
       remaining.delete(p_member_id)
-      return { data: { member_id: p_member_id, section: "application", data: { status: "approved" } }, error: null }
+      return { data: { member_id: p_member_id, section: "application", event_id: 1, data: { status: "approved" } }, error: null }
     })
-    expect((await approvePendingApplications([id], "面试复核通过")).results?.[0].success).toBe(true)
-    expect((await approvePendingApplications([id], "面试复核通过")).results?.[0].success).toBe(false)
+    expect((await approvePendingApplications(selection([id]), "面试复核通过")).results?.[0].success).toBe(true)
+    expect((await approvePendingApplications(selection([id]), "面试复核通过")).results?.[0].success).toBe(false)
     expect(mocks.rpc).toHaveBeenCalledOnce()
   })
 
@@ -127,9 +141,9 @@ describe("quick approval of pending applications", () => {
       active++; maxActive = Math.max(maxActive, active)
       await new Promise((resolve) => setTimeout(resolve, p_member_id.endsWith("0") ? 10 : 1))
       active--
-      return { data: { member_id: p_member_id, section: "application", data: { status: "approved" } }, error: null }
+      return { data: { member_id: p_member_id, section: "application", event_id: 1, data: { status: "approved" } }, error: null }
     })
-    const result = await approvePendingApplications(ids, "面试复核通过")
+    const result = await approvePendingApplications(selection(ids), "面试复核通过")
     expect(result.results?.map((entry) => entry.id)).toEqual(ids)
     expect(result.results?.every((entry) => entry.success)).toBe(true)
     expect(maxActive).toBe(4)
@@ -137,14 +151,14 @@ describe("quick approval of pending applications", () => {
 
   it("does not approve or refresh when the applicant was ignored after the eligibility read", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "PENDING_APPLICATION_ALREADY_IGNORED" } })
-    const result = await approvePendingApplications([id], "面试复核通过")
+    const result = await approvePendingApplications(selection([id]), "面试复核通过")
     expect(result.results).toEqual([{ id, success: false, error: "该申请已被忽略、已处理或资料发生变化，请刷新名单后核对" }])
     expect(mocks.revalidate).not.toHaveBeenCalled()
   })
 
   it("does not report approval success without a database acknowledgement", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: null })
-    const result = await approvePendingApplications([id], "面试复核通过")
+    const result = await approvePendingApplications(selection([id]), "面试复核通过")
     expect(result.results?.[0].success).toBe(false)
     expect(mocks.revalidate).not.toHaveBeenCalled()
   })
@@ -193,7 +207,7 @@ describe.each([
       p_expected_ignored_at: ignored ? null : version,
     })
     expect(mocks.read).not.toHaveBeenCalled()
-    expect(mocks.revalidate.mock.calls.map(([path]) => path)).toEqual(["/admin", "/admin/members/pending", `/admin/members/${id}`])
+    expect(mocks.revalidate.mock.calls.map(([path]) => path)).toEqual(["/admin", "/admin/members", "/admin/members/pending", `/admin/members/${id}`])
     expect(mocks.revalidate.mock.calls.every(([path]) => String(path).startsWith("/admin"))).toBe(true)
   })
 

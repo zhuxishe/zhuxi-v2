@@ -10,7 +10,6 @@ import {
   hardDeleteBlankMember,
   memberCenterErrorMessage,
   resolveMemberDuplicateCandidate,
-  restoreMemberEvent,
   setMemberAccountStatus,
 } from "@/lib/queries/member-center"
 import {
@@ -69,32 +68,6 @@ function lifecycleErrorMessage(error: unknown) {
   return error instanceof MemberLifecycleCoordinationError
     ? error.message
     : memberCenterErrorMessage(error)
-}
-
-export async function restoreMemberAuditAction(input: {
-  memberId: string
-  eventId: number | string
-  reason: string
-}): Promise<{ success: true } | { success: false; error: string }> {
-  const admin = await requireAdmin()
-  if (admin.role !== "super_admin") return { success: false, error: "仅超级管理员可以恢复审计事件" }
-  if (!UUID_PATTERN.test(input.memberId)) return { success: false, error: "成员 ID 无效" }
-  if ((typeof input.eventId !== "number" && typeof input.eventId !== "string") || String(input.eventId).trim() === "") {
-    return { success: false, error: "审计事件 ID 无效" }
-  }
-  const reasonResult = validateReason(input.reason)
-  if (!reasonResult.ok) return { success: false, error: reasonResult.error }
-
-  try {
-    await restoreMemberEvent(input.eventId, reasonResult.reason)
-    for (const path of ["/admin/members", `/admin/members/${input.memberId}`, "/admin/community/members", "/app", "/app/profile", "/app/profile/edit"]) {
-      revalidatePath(path)
-    }
-    return { success: true }
-  } catch (error) {
-    console.error("[restoreMemberAuditAction]", error)
-    return { success: false, error: memberCenterErrorMessage(error) }
-  }
 }
 
 export async function preflightMemberLifecycleAction(

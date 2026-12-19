@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test"
+import { publicContactHandle } from "../src/lib/public-contact"
 
 /** 跳过 IntroOverlay 动画 */
 async function skipIntro(page: import("@playwright/test").Page) {
@@ -35,36 +36,32 @@ test.describe("着陆页", () => {
   test("导航栏可见", async ({ page }) => {
     await page.goto("/")
     await skipIntro(page)
-    await expect(page.locator("nav")).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Toggle menu" }) })).toBeVisible({ timeout: 5000 })
   })
 
-  test("各 Section 存在", async ({ page }) => {
-    await page.goto("/")
-    await skipIntro(page)
-    await expect(page.locator("#mission")).toBeAttached({ timeout: 5000 })
-    await expect(page.locator("#faq")).toBeAttached({ timeout: 5000 })
-    await expect(page.locator("#contact")).toBeAttached({ timeout: 5000 })
+  test("首页可进入组织介绍和常见问题", async ({ page }) => {
+    await page.goto("/#top")
+    const footer = page.getByRole("contentinfo")
+    await footer.locator('a[href="/organization"]').click()
+    await expect(page.getByRole("heading", { name: "我们的使命" })).toBeVisible()
+    await footer.locator('a[href="/faq"]').click()
+    await expect(page.locator("#faq")).toBeVisible()
   })
 
-  test("Contact 表单提交", async ({ page }) => {
-    await page.goto("/#contact")
-    await skipIntro(page)
-    // 查找输入框（更宽松的匹配）
-    const nameInput = page.locator("input[type=text]").first()
-    const emailInput = page.locator("input[type=email]")
-    const messageInput = page.locator("textarea")
-    await nameInput.fill("测试用户")
-    await emailInput.fill("test@example.com")
-    await messageInput.fill("E2E 测试消息")
-    await page.locator("#contact button[type=submit], #contact button").last().click()
-    // 等待成功反馈
-    await page.waitForTimeout(2000)
+  test("首页、组织介绍和常见问题展示相同的公开联系方式", async ({ page }) => {
+    await page.goto("/#top")
+    await expect(page.getByRole("contentinfo")).toContainText(publicContactHandle)
+    await page.goto("/organization")
+    await expect(page.locator("main")).toContainText(publicContactHandle)
+    await expect(page.getByRole("img", { name: "竹溪社小红书二维码" })).toBeVisible()
+    await page.goto("/faq")
+    await expect(page.locator("main")).toContainText(publicContactHandle)
   })
 
   test("移动端响应式", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto("/")
     await skipIntro(page)
-    await expect(page.locator("nav")).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Toggle menu" }) })).toBeVisible({ timeout: 5000 })
   })
 })

@@ -5,16 +5,17 @@ import { Search, X } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { buildMemberDirectoryUrl } from "./member-center-utils"
+import { REVIEW_LABELS } from "@/lib/member-master/review-status"
 
 const STATUS_OPTIONS = [
-  ["all", "全部审批状态"], ["pending", "待审核"], ["approved", "已通过"],
-  ["rejected", "已拒绝"], ["inactive", "已停用"],
+  ["all", "全部申请状态"], ["unsubmitted", "尚未提交资料"],
+  ...Object.entries(REVIEW_LABELS),
 ] as const
 const ACCOUNT_OPTIONS = [
   ["active", "正常"], ["suspended", "已暂停"], ["closed", "已关闭"],
 ] as const
 const PROFILE_OPTIONS = [
-  ["all", "全部资料阶段"], ["not_started", "未开始"], ["in_progress", "填写中"],
+  ["all", "全部资料阶段"], ["not_started", "未填写"], ["in_progress", "填写中"],
   ["submitted", "已提交"], ["complete", "已完成"],
 ] as const
 const SOURCE_OPTIONS = [
@@ -51,13 +52,19 @@ export function MemberListFilter({
   }, [])
 
   function updateParam(key: string, value: string) {
-    router.push(buildMemberDirectoryUrl(searchParams?.toString() ?? "", key, value))
+    if (timerRef.current) clearTimeout(timerRef.current)
+    const current = new URLSearchParams(searchParams?.toString() ?? "")
+    if (key !== "search" && searchValue !== currentSearch) {
+      if (searchValue.trim()) current.set("search", searchValue.trim())
+      else current.delete("search")
+    }
+    router.push(buildMemberDirectoryUrl(current, key, value))
   }
 
   return (
     <section className="rounded-xl border border-border bg-card p-4" aria-label="成员目录筛选">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <FilterSelect label="审批状态" value={currentStatus} options={STATUS_OPTIONS} onChange={(value) => updateParam("status", value)} />
+        <FilterSelect label="申请状态" value={currentStatus} options={STATUS_OPTIONS} onChange={(value) => updateParam("status", value)} />
         <FilterSelect label="账号状态" value={currentAccountStatus} options={ACCOUNT_OPTIONS} onChange={(value) => updateParam("accountStatus", value)} />
         <FilterSelect label="资料阶段" value={currentProfileStage} options={PROFILE_OPTIONS} onChange={(value) => updateParam("profileStage", value)} />
         <FilterSelect label="记录来源" value={currentRecordSource} options={SOURCE_OPTIONS} onChange={(value) => updateParam("source", value)} />
@@ -80,7 +87,11 @@ export function MemberListFilter({
             }}
           />
         </label>
-        <Button type="button" variant="outline" onClick={() => router.push("/admin/members")}>
+        <Button type="button" variant="outline" onClick={() => {
+          if (timerRef.current) clearTimeout(timerRef.current)
+          setSearchValue("")
+          router.push("/admin/members")
+        }}>
           <X className="size-4" aria-hidden="true" />
           清除筛选
         </Button>

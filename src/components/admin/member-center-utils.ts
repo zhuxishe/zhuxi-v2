@@ -3,6 +3,7 @@ import { formatAdminTimestampField } from "@/lib/admin-datetime"
 
 export const MEMBER_360_TABS = [
   { value: "overview", label: "概览" },
+  { value: "history", label: "审核历史" },
   { value: "profile", label: "个人资料" },
   { value: "application", label: "申请与核验" },
   { value: "activity", label: "活动与匹配" },
@@ -13,6 +14,10 @@ export const MEMBER_360_TABS = [
 export type Member360Tab = (typeof MEMBER_360_TABS)[number]["value"]
 
 const FIELD_LABELS: Record<string, string> = {
+  ignored: "已忽略",
+  auto_closed: "自动结束忽略",
+  ignored_at: "忽略时间",
+  actor_admin_id: "管理员 ID",
   id: "记录 ID",
   member_id: "成员 ID",
   member_id_snapshot: "成员 ID 快照",
@@ -230,12 +235,12 @@ const MEMBER_VALUE_LABELS: Record<string, string> = {
   pending: "待处理",
   approved: "已通过",
   rejected: "已拒绝",
-  inactive: "已停用",
+  inactive: "非活动",
   active: "正常",
   unbound: "未绑定",
   suspended: "已暂停",
   closed: "已关闭",
-  not_started: "未开始",
+  not_started: "未填写",
   in_progress: "填写中",
   submitted: "已提交",
   complete: "已完成",
@@ -281,6 +286,14 @@ const MEMBER_VALUE_LABELS: Record<string, string> = {
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
+  onboarding_step_saved: "玩家保存注册资料",
+  onboarding_submitted: "提交入会申请",
+  related_record_change: "更新关联记录",
+  service_identity_link: "关联登录身份",
+  account_status_change: "更改账号状态",
+  auth_delete_completed: "完成登录账号清理",
+  anonymous_author_revealed: "核验匿名内容作者",
+  round_submission_import_snapshot: "导入轮次问卷快照",
   member_change: "成员资料变更",
   member_created: "建立成员记录",
   admin_section_update: "管理员修改资料",
@@ -301,6 +314,23 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
 }
 
 const AUDIT_SECTION_LABELS: Record<string, string> = {
+  onboarding_step_1: "注册 · 基本信息",
+  onboarding_step_2: "注册 · 学业信息",
+  onboarding_step_3: "注册 · 兴趣标签",
+  onboarding_step_4: "注册 · 性格自评",
+  application_queue: "申请队列",
+  duplicates: "重复记录",
+  related_member_notes: "运营备注",
+  related_member_dynamic_stats: "活动统计",
+  related_mutual_reviews: "成员互评",
+  related_activity_records: "活动记录",
+  related_match_results: "匹配结果",
+  related_pair_relationships: "成员关系",
+  related_match_sessions: "匹配会话",
+  related_player_feedback: "玩家反馈",
+  related_script_play_records: "剧本参与记录",
+  related_staff_profiles: "团队成员档案",
+  related_unmatched_diagnostics: "未匹配诊断",
   member: "成员主档",
   account: "登录账号",
   identity: "基本与学业信息",
@@ -418,7 +448,7 @@ export function formatMemberValue(value: unknown, field?: string): string {
   if (timestamp !== value) return String(timestamp)
   if (field === "action_type" || field === "action" || field === "operation") return memberAuditActionLabel(value)
   if (field === "section") return memberAuditSectionLabel(value)
-  if (field === "member_status" && value === "pending") return "待面试"
+  if (field === "member_status" && value === "pending") return "待审核"
   if (field === "claim_status" && value === "pending") return "待审核"
   return field && DISPLAY_ENUM_FIELDS.has(field) ? memberDisplayLabel(value) : value
 }

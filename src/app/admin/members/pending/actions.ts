@@ -3,23 +3,32 @@
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth/admin"
 import { normalizeAdminAuditReason } from "@/lib/member-master/audit-reason"
+import { isVersionTime } from "@/lib/queries/member-approval"
 import { memberCenterErrorMessage } from "@/lib/queries/member-center"
 import { fetchPendingApplicationForApproval } from "@/lib/queries/pending-applications"
 import { createClient } from "@/lib/supabase/server"
 import { validateUuids } from "@/lib/sanitize"
 import type { ApprovePendingApplicationsResult, PendingApplicationApprovalResult } from "@/types/pending-applications"
 
-async function approveOne(id: string, reason: string): Promise<PendingApplicationApprovalResult> {
+type QueueSelection = { id: string; updatedAt: string }
+
+// The queue RPC also requires pending status and absence of an ignore marker under the row lock.
+async function approveOne(id: string, updatedAt: string, reason: string): Promise<PendingApplicationApprovalResult> {
   try {
     const member = await fetchPendingApplicationForApproval(id)
     if (!member) return { id, success: false, error: "该申请已处理或不再符合待审核条件，请刷新名单" }
+    if (member.updatedAt !== updatedAt) return { id, success: false, error: "申请资料已修改，请刷新名单重新核对。" }
     if (member.blockReason) return { id, success: false, error: member.blockReason }
     const client = await createClient()
     const { data, error } = await client.rpc("admin_approve_pending_application", {
-      p_member_id: id, p_reason: reason, p_expected_updated_at: member.updatedAt,
+      p_member_id: id, p_reason: reason, p_expected_updated_at: updatedAt,
     })
     if (error) throw new Error(error.message)
-    if (!data) throw new Error("申请处理结果尚未确认，请刷新后核对")
+    if (!data || typeof data !== "object" || Array.isArray(data) || data.member_id !== id
+        || data.section !== "application" || !data.data || typeof data.data !== "object"
+        || Array.isArray(data.data) || data.data.status !== "approved" || !data.event_id) {
+      return { id, success: false, error: "申请处理结果尚未确认，请刷新后核对" }
+    }
     return { id, success: true }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -30,13 +39,20 @@ async function approveOne(id: string, reason: string): Promise<PendingApplicatio
   }
 }
 
-export async function approvePendingApplications(memberIds: string[], rawReason: string): Promise<ApprovePendingApplicationsResult> {
+export async function approvePendingApplications(selection: QueueSelection[], rawReason: string): Promise<ApprovePendingApplicationsResult> {
   await requireAdmin()
   if (typeof rawReason !== "string") return { error: "请填写本次通过理由" }
   const reason = normalizeAdminAuditReason(rawReason)
   if (!reason.ok) return { error: reason.error }
-  if (!Array.isArray(memberIds) || memberIds.some((id) => typeof id !== "string")) return { error: "申请名单无效，请刷新后重试" }
-  const ids = [...new Set(memberIds.map((id) => id.toLowerCase()))]
+  if (!Array.isArray(selection)) return { error: "申请名单无效，请刷新后重试" }
+  const versions = new Map<string, string>()
+  for (const entry of selection) {
+    if (typeof entry?.id !== "string" || !isVersionTime(entry.updatedAt)) return { error: "申请版本无效，请刷新后重试" }
+    const id = entry.id.toLowerCase()
+    if (versions.has(id) && versions.get(id) !== entry.updatedAt) return { error: "同一申请存在不同版本，请刷新核对" }
+    versions.set(id, entry.updatedAt)
+  }
+  const ids = [...versions.keys()]
   if (!ids.length) return { error: "请先选择待处理申请" }
   if (ids.length > 50) return { error: "每次最多处理 50 位申请人" }
   try { validateUuids(ids) } catch { return { error: "申请名单无效，请刷新后重试" } }
@@ -44,7 +60,7 @@ export async function approvePendingApplications(memberIds: string[], rawReason:
   // Each existing RPC commits and audits independently; preserve partial results.
   const results: PendingApplicationApprovalResult[] = []
   for (let offset = 0; offset < ids.length; offset += 4) {
-    results.push(...await Promise.all(ids.slice(offset, offset + 4).map((id) => approveOne(id, reason.reason))))
+    results.push(...await Promise.all(ids.slice(offset, offset + 4).map((id) => approveOne(id, versions.get(id)!, reason.reason))))
   }
   const approved = results.filter((result) => result.success)
   if (approved.length) {
@@ -84,7 +100,7 @@ async function setIgnored(memberId: string, version: string, rawReason: string, 
     if (!data || typeof data !== "object" || Array.isArray(data) || data.ignored !== ignored || data.member_id !== memberId.toLowerCase()) {
       return { error: "处理结果尚未确认，请刷新名单后核对" }
     }
-    for (const path of ["/admin", "/admin/members/pending", `/admin/members/${memberId}`]) revalidatePath(path)
+    for (const path of ["/admin", "/admin/members", "/admin/members/pending", `/admin/members/${memberId}`]) revalidatePath(path)
     return { success: true }
   } catch {
     return { error: "处理结果尚未确认，请刷新名单后核对；备注可保留后重试" }

@@ -381,14 +381,6 @@ export async function upsertLegacyMemberRecord(input: {
   return asRecord(raw) ?? {}
 }
 
-export async function restoreMemberEvent(eventId: number | string, reason: string): Promise<MemberSectionUpdateResult> {
-  const raw = await rpc<unknown>("admin_restore_member_event", {
-    p_event_id: eventId,
-    p_reason: reason,
-  })
-  return normalizeSectionResult(raw)
-}
-
 export async function fetchMemberLifecyclePreflight(memberId: string): Promise<MemberLifecyclePreflight> {
   const raw = await rpc<unknown>("admin_preflight_member_lifecycle", { p_member_id: memberId })
   return asRecord(raw) ?? {}

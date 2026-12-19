@@ -1,15 +1,10 @@
 import { formatAdminDateTime } from "@/lib/admin-datetime"
 import type { MemberOverviewMetrics } from "@/lib/queries/member-overview"
 import Link from "next/link"
-import { ArrowRight, ClipboardList, Clock, Plus, Shuffle, UserCheck, Users, type LucideIcon } from "lucide-react"
+import { ArrowRight, ClipboardList, Plus, Shuffle, UserCheck, Users, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-
-interface Stats {
-  total: number
-  pending: number
-  approved: number
-  rejected: number
-}
+import type { DashboardStats } from "@/lib/queries/admin"
+import { MemberReviewMetrics } from "./MemberReviewMetrics"
 
 interface Round {
   id: string
@@ -35,7 +30,7 @@ export function AdminOperationsDashboard({
   metrics,
   canViewLegacy,
 }: {
-  stats: Stats
+  stats: DashboardStats | null
   rounds: Round[]
   sessions: Session[]
   metrics: MemberOverviewMetrics | null
@@ -57,9 +52,8 @@ export function AdminOperationsDashboard({
         </Link>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        <Metric icon={Users} label="总成员" value={stats.total} />
-        <Metric icon={Clock} label="待处理申请" value={stats.pending} tone="gold" href="/admin/members/pending" />
+      <MemberReviewMetrics stats={stats} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={Shuffle} label="开放轮次" value={rounds.filter((r) => r.status === "open").length} tone="green" />
         <Metric icon={ClipboardList} label="匹配记录" value={matchedSessions} tone="sky" />
         <GenderMetric metrics={metrics} />
@@ -68,8 +62,8 @@ export function AdminOperationsDashboard({
 
       <div className="grid gap-4 xl:grid-cols-[1.08fr_.92fr]">
         <section className="rounded-xl bg-card shadow-soft">
-          <Header title="处理队列" badge={stats.pending > 0 ? "需要跟进" : "暂无积压"} />
-          <QueueRow title={`${stats.pending} 位成员等待审核`} desc={`${stats.approved} 位已通过，${stats.rejected} 位已拒绝`} href="/admin/members/pending" />
+          <Header title="处理队列" badge={!stats ? "统计不可用" : stats.pending > 0 ? "有待审核申请" : "暂无待审核申请"} />
+          <QueueRow title={stats ? `${stats.pending} 份申请等待审核` : "查看待处理申请"} desc="核对申请资料，处理待审核和已忽略的申请" href="/admin/members/pending" />
           <QueueRow title="取消申请与黑名单" desc="匹配轮次运行前建议先检查边界问题" href="/admin/matching/cancellations" />
           <QueueRow title="问卷配置" desc="标签和问题会直接影响玩家端问卷体验" href="/admin/quiz-config" />
         </section>
@@ -81,9 +75,6 @@ export function AdminOperationsDashboard({
               <p className="text-sm font-semibold">{activeRound.round_name}</p>
               <p className="mt-1 text-xs text-muted-foreground">问卷截止：{formatAdminDateTime(activeRound.survey_end)}</p>
               <p className="mt-1 text-xs text-muted-foreground">活动窗口：{activeRound.activity_start} ~ {activeRound.activity_end}</p>
-              <div className="mt-4 h-2 rounded-full bg-muted">
-                <div className="h-full w-2/3 rounded-full bg-primary" />
-              </div>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary">
                 进入轮次工作台 <ArrowRight className="size-3" />
               </span>

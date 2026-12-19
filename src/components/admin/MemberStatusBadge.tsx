@@ -1,22 +1,23 @@
 import { cn } from "@/lib/utils"
-import type { MemberStatus } from "@/types"
+import { memberReviewStatus, REVIEW_LABELS, type ReviewInput, type ReviewStatus } from "@/lib/member-master/review-status"
 
-const STATUS_MAP: Record<MemberStatus, { label: string; className: string }> = {
-  pending: { label: "待面试", className: "bg-orange-100 text-orange-800" },
-  approved: { label: "已通过", className: "bg-green-100 text-green-800" },
-  rejected: { label: "已拒绝", className: "bg-red-100 text-red-800" },
-  inactive: { label: "已停用", className: "bg-gray-100 text-gray-600" },
+const TONES: Record<ReviewStatus, string> = {
+  not_started: "bg-slate-100 text-slate-700",
+  in_progress: "bg-sky-100 text-sky-800",
+  pending: "bg-orange-100 text-orange-800",
+  ignored: "bg-stone-100 text-stone-700",
+  approved: "bg-green-100 text-green-800",
+  rejected: "bg-red-100 text-red-800",
+  inactive: "bg-gray-100 text-gray-600",
 }
 
-interface Props {
-  status: string
-}
+type Props = ReviewInput & { reviewStatus?: ReviewStatus | null }
 
-export function MemberStatusBadge({ status }: Props) {
-  const { label, className } = STATUS_MAP[status as MemberStatus] ?? STATUS_MAP.pending
+export function MemberStatusBadge(props: Props) {
+  const review = props.reviewStatus === undefined ? memberReviewStatus(props) : props.reviewStatus
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", className)}>
-      {label}
+    <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", review ? TONES[review] : "bg-amber-100 text-amber-900")}>
+      {review ? REVIEW_LABELS[review] : "审核状态待核实"}
     </span>
   )
 }

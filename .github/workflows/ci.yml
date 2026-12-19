@@ -77,6 +77,11 @@ jobs:
           node supabase/audits/required-peer-review-comment-pglite.mjs
           node supabase/audits/admin-peer-score-directory-pglite.mjs
           node supabase/audits/questionnaire-templates-pglite.mjs
+          node supabase/audits/pending-application-ignore-pglite.mjs
+          node supabase/audits/member-review-directory-pglite.mjs
+          node supabase/audits/member-interview-metadata-pglite.mjs
+          node supabase/audits/member-approval-safety-pglite.mjs
+          node supabase/audits/member-review-release-pglite.mjs
 
       - name: Production build
         run: pnpm run build

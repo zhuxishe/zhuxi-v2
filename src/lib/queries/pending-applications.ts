@@ -84,8 +84,8 @@ function toIgnoredItem(row: IgnoredApplicationRow): IgnoredApplicationItem {
 
 async function countPending(client: Client, search = "") {
   const { count, error } = await pendingQuery(client, "id,member_identity!inner(id)", true, search)
-  if (error) throw new Error("无法读取待处理申请，请刷新后重试")
-  return count ?? 0
+  if (error || count === null || !Number.isSafeInteger(count) || count < 0) throw new Error("无法读取待处理申请，请刷新后重试")
+  return count
 }
 
 export async function fetchPendingApplicationCount(): Promise<number> {
@@ -114,8 +114,8 @@ export async function fetchIgnoredApplications(input: { search?: string; page?: 
   const client = createAdminClient()
   const search = (input.search ?? "").trim().slice(0, 100)
   const { count, error: countError } = await applicationQuery(client, "id,member_identity!inner(id)", true, search, true)
-  if (countError) throw new Error("无法读取已忽略申请，请刷新后重试")
-  const total = count ?? 0
+  if (countError || count === null || !Number.isSafeInteger(count) || count < 0) throw new Error("无法读取已忽略申请，请刷新后重试")
+  const total = count
   const requestedPage = Number.isSafeInteger(input.page) && input.page! > 0 ? input.page! : 1
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / PAGE_SIZE)))
   if (total === 0) return { items: [], total, page, pageSize: PAGE_SIZE }

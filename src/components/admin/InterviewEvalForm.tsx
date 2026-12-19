@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import type { InterviewEvalFormData, InterviewEvaluationRow, RiskLevel } from "@/types"
 import { EVAL_DIMENSIONS, RISK_LEVEL_OPTIONS } from "@/lib/constants/interview"
+import { adminAuditReasonIsValid } from "@/lib/member-master/audit-reason"
 import { submitInterviewEval } from "@/app/admin/members/[id]/interview/actions"
 import { Button } from "@/components/ui/button"
 import { ScoreSlider } from "./ScoreSlider"
@@ -14,6 +15,9 @@ interface Props {
   memberId: string
   memberName: string
   adminName: string
+  initialInterviewDate: string | null
+  interviewer: string | null
+  initialUpdatedAt: string
   existing?: InterviewEvaluationRow
   compositeScores: MemberCompositeScores | null
 }
@@ -33,12 +37,16 @@ function buildInitial(existing?: InterviewEvaluationRow): InterviewEvalFormData 
   ])) as unknown as InterviewEvalFormData
 }
 
-export function InterviewEvalForm({ memberId, memberName, adminName, existing, compositeScores }: Props) {
+export function InterviewEvalForm({
+  memberId, memberName, adminName, existing, compositeScores,
+  initialInterviewDate, interviewer, initialUpdatedAt,
+}: Props) {
   const router = useRouter()
   const [data, setData] = useState(() => buildInitial(existing))
-  const [interviewDate, setInterviewDate] = useState(
-    existing?.created_at?.split("T")[0] ?? new Date().toISOString().split("T")[0]
-  )
+  const [interviewDate, setInterviewDate] = useState(initialInterviewDate ?? "")
+  // Preserve the version associated with the editable draft across unrelated
+  // router refreshes (for example, a separate shared-score save).
+  const [baseline, setBaseline] = useState({ date: initialInterviewDate ?? "", updatedAt: initialUpdatedAt })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reason, setReason] = useState("")
@@ -50,17 +58,21 @@ export function InterviewEvalForm({ memberId, memberName, adminName, existing, c
   }
 
   async function handleSubmit() {
-    if (reason.trim().length < 4) {
-      setError("请填写至少 4 个字符的保存原因")
+    if (!adminAuditReasonIsValid(reason)) {
+      setError("请填写 4–500 个字符的保存原因")
       return
     }
+    const dateChange = interviewDate === baseline.date ? undefined : (interviewDate || null)
+    if (dateChange === null && !window.confirm("确认清空成员主档中的面试日期？")) return
     setSubmitting(true)
     setError(null)
     setSaved(false)
     try {
-      const result = await submitInterviewEval(memberId, data, interviewDate, reason)
-      if (result.error) setError(result.error)
+      const result = await submitInterviewEval(memberId, data, dateChange, reason, baseline.updatedAt)
+      if (!result.success) setError(result.error)
       else {
+        setBaseline({ date: interviewDate, updatedAt: result.updatedAt })
+        setReason("")
         setSaved(true)
         router.refresh()
       }
@@ -74,22 +86,27 @@ export function InterviewEvalForm({ memberId, memberName, adminName, existing, c
   return (
     <fieldset disabled={submitting} aria-label="面试评分与备注" className="min-w-0 space-y-6">
       <div className="rounded-xl bg-card p-5 ring-1 ring-foreground/10 space-y-3">
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="text-xs text-muted-foreground">评估对象</label>
             <p className="text-sm font-medium mt-1">{memberName}</p>
           </div>
           <div>
-            <label className="text-xs text-muted-foreground">面试官</label>
+            <label className="text-xs text-muted-foreground">本次评估人</label>
             <p className="text-sm font-medium mt-1">{adminName}</p>
           </div>
           <div>
-            <label className="text-xs text-muted-foreground">面试日期</label>
-            <input type="date" value={interviewDate}
+            <p className="text-xs text-muted-foreground">面试负责人</p>
+            <p className="text-sm font-medium mt-1">{interviewer || "未指定"}</p>
+          </div>
+          <div>
+            <label htmlFor="actual-interview-date" className="text-xs text-muted-foreground">实际面试日期</label>
+            <input id="actual-interview-date" type="date" value={interviewDate}
               onChange={(e) => { setInterviewDate(e.target.value); setSaved(false) }}
               className="w-full mt-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm outline-none focus:border-primary" />
           </div>
         </div>
+        <p className="text-xs text-muted-foreground">仅修改日期时才会同步到成员主档。保存评估不会更换面试负责人。</p>
       </div>
 
       <div className="rounded-xl bg-card p-5 ring-1 ring-foreground/10 space-y-4">
@@ -143,7 +160,7 @@ export function InterviewEvalForm({ memberId, memberName, adminName, existing, c
       {saved && <p role="status" className="text-sm text-primary">评估已保存，可以继续填写。</p>}
       {compositeScores ? <p className="text-xs text-muted-foreground">综合评分请使用上方的“保存综合评分”单独保存。</p> : null}
       <div className="flex gap-3">
-        <Button onClick={handleSubmit} disabled={submitting || reason.trim().length < 4}>{submitting ? "保存中..." : "保存评估"}</Button>
+        <Button onClick={handleSubmit} disabled={submitting || !adminAuditReasonIsValid(reason)}>{submitting ? "保存中..." : "保存评估"}</Button>
         <Button variant="outline" onClick={() => router.back()}>取消</Button>
       </div>
     </fieldset>

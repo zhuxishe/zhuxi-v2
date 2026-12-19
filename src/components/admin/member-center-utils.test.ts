@@ -69,7 +69,7 @@ describe("member value formatting", () => {
     expect(formatMemberValue(["admin", "open"], "interest_tags")).toBe("admin、open")
     expect(formatMemberValue("active", "account_status")).toBe("正常")
     expect(formatMemberValue("low", "risk_level")).toBe("低")
-    expect(formatMemberValue("pending", "member_status")).toBe("待面试")
+    expect(formatMemberValue("pending", "member_status")).toBe("待审核")
     expect(formatMemberValue("pending", "claim_status")).toBe("待审核")
     expect(formatMemberValue("confirmed_duplicate", "status")).toBe("已确认重复")
     expect(formatMemberValue("not_duplicate", "status")).toBe("已确认非重复")
@@ -123,6 +123,7 @@ describe("member 360 tabs", () => {
   it("uses Chinese-first navigation labels", () => {
     expect(MEMBER_360_TABS.map((tab) => tab.label)).toEqual([
       "概览",
+      "审核历史",
       "个人资料",
       "申请与核验",
       "活动与匹配",

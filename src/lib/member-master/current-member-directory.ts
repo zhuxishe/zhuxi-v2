@@ -1,9 +1,9 @@
+import { REVIEW_LABELS } from "./review-status"
+
 const STATUS_VALUES = new Set([
   "all",
-  "pending",
-  "approved",
-  "rejected",
-  "inactive",
+  "unsubmitted",
+  ...Object.keys(REVIEW_LABELS),
 ])
 
 const ACCOUNT_STATUS_VALUES = new Set([

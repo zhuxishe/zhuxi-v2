@@ -36,7 +36,8 @@ export function ApprovalDialog({ targets, onClose, onResults }: Props) {
     setPending(true)
     setError(null)
     try {
-      const response = await approvePendingApplications(retryIds, validation.reason)
+      const selection = targets.filter(({ id }) => retryIds.includes(id)).map(({ id, updatedAt }) => ({ id, updatedAt }))
+      const response = await approvePendingApplications(selection, validation.reason)
       if (response.error) { setError(response.error); return }
       const next = mergeApprovalResults(targets.map((item) => item.id), results, response.results ?? [])
       setResults(next)

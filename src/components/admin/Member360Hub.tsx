@@ -1,4 +1,10 @@
 import { formatAdminDateTime } from "@/lib/admin-datetime"
+import { memberReviewStatus, REVIEW_LABELS } from "@/lib/member-master/review-status"
+import { AUDIT_FILTERS, actionKey, actorLabel, auditTitle, type AuditFilter } from "@/lib/member-master/review-history"
+import type { ReviewIgnore, ReviewPage } from "@/lib/queries/member-review-history"
+import { ReviewSummary } from "./ReviewSummary"
+import { ReviewHistory } from "./ReviewHistory"
+import { AuditChanges } from "./AuditChanges"
 import { Suspense } from "react"
 import Link from "next/link"
 import {
@@ -48,7 +54,9 @@ interface Props {
   data: Member360
   activeTab: Member360Tab
   adminRole: AdminRole
-  auditPage: MemberAuditPage | null
+  auditPage: ReviewPage | null
+  filter: AuditFilter
+  ignore?: ReviewIgnore | null
   compositeScores?: MemberCompositeScores | null
 }
 
@@ -150,7 +158,8 @@ function quizRecord(data: Member360, canViewHighRisk: boolean): MemberCenterReco
   )
 }
 
-function memberRecord(data: Member360): MemberCenterRecord {
+function memberRecord(data: Member360, ignore?: ReviewIgnore | null): MemberCenterRecord {
+  const state = memberReviewStatus({ ...data.member, hasIdentity: !!data.identity, ignored: ignore === undefined ? null : !!ignore })
   const raw = Object.fromEntries(
     Object.entries(data.member.raw).filter(([key]) => key !== "status" && key !== "attractiveness_score"),
   )
@@ -158,7 +167,7 @@ function memberRecord(data: Member360): MemberCenterRecord {
     ...raw,
     member_id: data.member.memberId,
     email: data.member.email,
-    member_status: data.member.status,
+    member_status: data.member.status === "pending" ? (state ? REVIEW_LABELS[state] : "待核实") : data.member.status,
     profile_stage: data.member.profileStage,
     record_source: data.member.recordSource,
     onboarding_step: data.member.onboardingStep,
@@ -186,7 +195,7 @@ function AuditEventCard({ event, memberId, canRestore, canViewHighRisk }: {
   canViewHighRisk: boolean
 }) {
   const eventId = event.id ?? event.event_id
-  const title = event.action_type ?? event.action ?? event.operation ?? "member_change"
+  const title = auditTitle(event, memberAuditActionLabel(actionKey(event)))
   const section = typeof event.section === "string" ? memberAuditSectionLabel(event.section) : null
   const valuesRedacted = event.values_redacted === true || (!canViewHighRisk && ["account", "quiz", "lifecycle"].includes(String(event.section ?? "")))
   const before = !valuesRedacted && event.before_values && typeof event.before_values === "object" ? event.before_values as MemberCenterRecord : null
@@ -199,23 +208,30 @@ function AuditEventCard({ event, memberId, canRestore, canViewHighRisk }: {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs">#{String(eventId ?? "未知")}</span>
-            <h3 className="font-semibold">{memberAuditActionLabel(String(title))}</h3>
+            <h3 className="font-semibold">{title}</h3>
             {section ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{section}</span> : null}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {event.actor_name ?? "系统"} · {formatAdminDateTime(event.created_at, "未填写")}
+            {actorLabel(event)} · {formatAdminDateTime(event.created_at, "未填写")}
           </p>
-          <p className="mt-2 text-sm">原因：{event.reason ?? "未记录"}</p>
+          {event.reason && !event.anonymized_subject ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">原因　{event.reason}</p> : null}
+          {event.restored_from_event_id != null && <p className="mt-1 text-xs text-muted-foreground">原事件 #{String(event.restored_from_event_id)}</p>}
         </div>
         {canRestore && event.restorable === true && eventId !== undefined && hasRestorableMemberAuditSnapshot(before) ? (
           <div className="w-full max-w-md"><MemberAuditRestoreButton memberId={memberId} eventId={eventId} /></div>
         ) : null}
       </div>
       {valuesRedacted ? <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{canViewHighRisk ? "该成员已匿名化，旧个人身份信息的修改前后内容已按不可逆隐私策略裁剪" : "此事件的高风险修改前后内容因权限隐藏"}；事件、操作者、时间与原因仍可审计。</p> : null}
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <RecordPanel title="修改前" record={displayBefore} />
-        <RecordPanel title="修改后" record={displayAfter} />
-      </div>
+      {!valuesRedacted && <>
+        <AuditChanges before={displayBefore} after={displayAfter} />
+        <details className="mt-3">
+          <summary className="w-fit cursor-pointer text-sm font-medium text-primary hover:underline">查看完整修改内容</summary>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <RecordPanel title="修改前" record={displayBefore} />
+            <RecordPanel title="修改后" record={displayAfter} />
+          </div>
+        </details>
+      </>}
     </article>
   )
 }
@@ -236,7 +252,7 @@ function redactedFieldLabel(field: string) {
   return `${sectionLabel}·${memberFieldLabel(parts.at(-1) ?? field)}`
 }
 
-export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeScores }: Props) {
+export function Member360Hub({ data, activeTab, adminRole, auditPage, filter, ignore, compositeScores }: Props) {
   const memberId = data.member.memberId
   const legacyName = data.legacyRecords.find((record) => typeof record.full_name === "string")?.full_name
   const name = typeof data.identity?.full_name === "string"
@@ -245,31 +261,33 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
   const nickname = typeof data.identity?.nickname === "string" ? data.identity.nickname : null
   const isHistoricalRecord = data.member.recordSource === "legacy" || data.member.recordSource === "import"
   const isSuperAdmin = canRestoreMemberAudit(adminRole, data.capabilities.isSuperAdmin)
-  const canRestore = isSuperAdmin && !isHistoricalRecord
+  const canRestore = isSuperAdmin && !isHistoricalRecord && !data.account?.anonymizedAt
   const isAnonymized = Boolean(data.account?.anonymizedAt)
   const canModifyHighRisk = isSuperAdmin && !isAnonymized && !isHistoricalRecord
   const redactedFields = data.capabilities.redactedFields
-  const auditEvents = auditPage?.items ?? data.audit
+  const auditEvents = auditPage?.items
 
   return (
     <div className="space-y-5">
-      <header className="rounded-xl border border-border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <header className="rounded-xl border border-border bg-card p-3 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
               {nickname ? <span className="text-sm text-muted-foreground">（{nickname}）</span> : null}
-              <MemberStatusBadge status={data.member.status} />
+              <MemberStatusBadge status={data.member.status} profileStage={data.member.profileStage}
+                onboardingStep={data.member.onboardingStep} hasIdentity={!!data.identity} ignored={ignore === undefined ? null : !!ignore} />
+              <span className="text-xs text-muted-foreground">账号 · {formatMemberValue(data.account?.accountStatus, "account_status")}</span>
               {isHistoricalRecord ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">旧记录</span> : null}
             </div>
-            <p className="mt-2 break-all text-xs text-muted-foreground">成员主记录 ID（<span className="font-mono">members.id</span>）：<span className="font-mono">{memberId}</span></p>
+            <p className="mt-2 break-all text-xs text-muted-foreground"><span className="sm:hidden">档案尾号 {memberId.slice(-6)}</span><span className="hidden sm:inline">成员主记录 ID　<span className="font-mono">{memberId}</span></span></p>
             <p className="mt-1 text-xs text-muted-foreground">最后更新：{formatAdminDateTime(data.member.updatedAt, "未填写")}</p>
           </div>
           {isHistoricalRecord ? (
             <p className="max-w-xl rounded-lg bg-slate-100 px-3 py-2 text-xs leading-5 text-slate-800">
               旧记录仅用于历史追溯或明确的导入来源，不参与登录绑定、当前成员目录或常规匹配候选；当前业务编辑入口已关闭。
             </p>
-          ) : !isAnonymized ? <div className="flex flex-wrap gap-2">
+          ) : !isAnonymized ? <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <Button size="sm" variant="outline" render={<Link href={`/admin/members/${memberId}/edit`} />}><Pencil className="size-4" />编辑资料</Button>
             <Button size="sm" render={<Link href={`/admin/members/${memberId}/interview`} />}><ClipboardList className="size-4" />面试评估</Button>
             <Button size="sm" variant="outline" render={<Link href={`/admin/members/${memberId}/verify`} />}><ShieldCheck className="size-4" />核验</Button>
@@ -283,6 +301,7 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
             <Link
               key={tab.value}
               href={`/admin/members/${memberId}?tab=${tab.value}`}
+              prefetch={false}
               aria-current={activeTab === tab.value ? "page" : undefined}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${activeTab === tab.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
@@ -300,8 +319,15 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
 
       {activeTab === "overview" ? (
         <div className="space-y-5">
+          {!isAnonymized && !isHistoricalRecord && <>
+            <ReviewSummary data={data} history={auditPage} ignore={ignore} />
+            <MemberStatusActions key={JSON.stringify([memberId, data.member.updatedAt, ignore?.ignored_at])}
+              memberId={memberId} memberName={name} currentStatus={data.member.status}
+              updatedAt={data.member.updatedAt} ignoredAt={ignore === undefined ? undefined : ignore?.ignored_at ?? null}
+              accountStatus={data.account?.accountStatus ?? null} approvalBlockReason={memberApprovalBlockReason(data)} />
+          </>}
           <div className="grid gap-4 lg:grid-cols-2">
-            <RecordPanel title="成员主档" record={memberRecord(data)} />
+            <RecordPanel title="成员主档" record={memberRecord(data, ignore)} />
             <RecordPanel title="登录账号" record={accountRecord(data, isSuperAdmin)} description={isSuperAdmin ? "超级管理员可查看完整账号信息；生命周期写操作仍需填写原因，并经过预检和审计。" : "普通管理员仅查看日常账号状态；会员编号、登录身份与外部绑定因权限隐藏。"} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -310,9 +336,9 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
             <SummaryLink icon={MessagesSquare} title="社区与反馈" detail={`反馈：${formatMemberValue(data.feedback?.total)}`} href={`/admin/members/${memberId}?tab=community`} />
             <SummaryLink icon={History} title="审计" detail={data.audit ? `${data.audit.length}/${data.auditTotal} 条` : "审计数据暂不可用"} href={`/admin/members/${memberId}?tab=audit`} />
           </div>
-          {!isAnonymized && !isHistoricalRecord ? <MemberStatusActions memberId={memberId} currentStatus={data.member.status} approvalBlockReason={memberApprovalBlockReason(data)} /> : null}
           {canModifyHighRisk ? <MemberNumberEditor key={`${data.member.updatedAt}:${data.account?.memberNumber ?? ""}`} memberId={memberId} memberNumber={data.account?.memberNumber ?? null} updatedAt={data.member.updatedAt} canEdit /> : null}
-          {canModifyHighRisk ? <MemberAccountAdvancedEditor memberId={memberId} account={accountRecord(data, true) ?? {}} /> : null}
+          {canModifyHighRisk ? <MemberAccountAdvancedEditor key={data.member.updatedAt} memberId={memberId} updatedAt={data.member.updatedAt}
+            account={{ ...accountRecord(data, true), email: data.member.email, membership_type: data.member.membershipType }} /> : null}
           {isSuperAdmin && !isHistoricalRecord ? (
             <MemberDeleteButton
               memberId={memberId}
@@ -340,7 +366,7 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
 
       {activeTab === "application" ? (
         <div className="space-y-4">
-          <RecordPanel title="申请流程" record={memberRecord(data)} />
+          <RecordPanel title="申请流程" record={memberRecord(data, ignore)} />
           <RecordPanel title="身份核验" record={data.verification} />
           {compositeScores ? <MemberCompositeScoreSummary scores={compositeScores} /> : null}
           <section className="rounded-xl border border-border bg-card p-4">
@@ -439,22 +465,38 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
         </div>
       ) : null}
 
+      {activeTab === "history" && (isAnonymized
+        ? <p className="text-sm text-muted-foreground">该档案已匿名化，审核详情不可见。</p>
+        : <div className="space-y-4">
+            <ReviewHistory history={auditPage} registeredAt={isSuperAdmin ? data.account?.authCreatedAt : null} memberId={memberId} />
+            {auditPage && <AuditPagination memberId={memberId} auditPage={auditPage} tab="history" filter="review" />}
+          </div>)}
+
       {activeTab === "audit" ? (
         <div className="space-y-4">
           <section className="rounded-xl border border-border bg-card p-4">
-            <h2 className="font-semibold">变更审计</h2>
+            <h2 className="font-semibold">完整变更审计</h2>
+            <nav aria-label="筛选变更审计" className="my-3 flex flex-wrap gap-2">
+              {Object.entries(AUDIT_FILTERS).map(([key, label]) => (
+                <Link key={key} prefetch={false} aria-current={filter === key ? "page" : undefined}
+                  href={`/admin/members/${memberId}?tab=audit&filter=${key}`}
+                  className={`rounded-lg px-3 py-2 text-sm ${filter === key ? "bg-primary text-primary-foreground" : "bg-muted hover:underline"}`}>
+                  {label}
+                </Link>
+              ))}
+            </nav>
             <p className="mt-1 text-sm text-muted-foreground">普通管理员与超级管理员均可逐页查看非匿名审计事件；账号、生命周期与人格测试原始值会按权限裁剪，仅超级管理员会显示恢复操作。</p>
           </section>
           {auditPage ? (
             <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-              永久审计历史：共 {auditPage.total} 条，当前第 {auditPage.page}/{auditPage.totalPages || 1} 页；每页最多 {auditPage.pageSize} 条。
+              {filter === "review" ? "审核历史" : AUDIT_FILTERS[filter]} · 共 {auditPage.total} 条，当前第 {auditPage.page}/{auditPage.totalPages || 1} 页；每页最多 {auditPage.pageSize} 条。
               {auditPage.redactedFields.length > 0 ? ` 本页权限裁剪：${auditPage.redactedFields.map(redactedFieldLabel).join("、")}。` : ""}
             </p>
           ) : null}
           {auditEvents && auditEvents.length > 0 ? auditEvents.map((event, index) => (
             <AuditEventCard key={String(event.id ?? event.event_id ?? index)} event={event} memberId={memberId} canRestore={canRestore} canViewHighRisk={isSuperAdmin} />
-          )) : auditEvents ? <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">此页没有审计事件。</p> : <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">审计数据读取失败，请确认最新数据库迁移已部署。</p>}
-          {auditPage ? <AuditPagination memberId={memberId} auditPage={auditPage} /> : null}
+          )) : auditEvents ? <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">当前筛选下没有审计事件。</p> : <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">审计记录未能完整读取，请刷新后重试。</p>}
+          {auditPage ? <AuditPagination memberId={memberId} auditPage={auditPage} tab="audit" filter={filter} /> : null}
           {isSuperAdmin && !isHistoricalRecord && data.duplicateCandidates.length > 0 ? (
             <section className="rounded-xl border border-border bg-card p-4">
               <h2 className="font-semibold">潜在重复记录</h2>
@@ -478,12 +520,12 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, compositeS
   )
 }
 
-function AuditPagination({ memberId, auditPage }: { memberId: string; auditPage: MemberAuditPage }) {
+function AuditPagination({ memberId, auditPage, tab, filter }: { memberId: string; auditPage: MemberAuditPage; tab: "audit" | "history"; filter: AuditFilter }) {
   if (auditPage.totalPages <= 1) return null
   const first = Math.max(1, auditPage.page - 2)
   const last = Math.min(auditPage.totalPages, auditPage.page + 2)
   const pages = Array.from({ length: last - first + 1 }, (_, index) => first + index)
-  const href = (page: number) => `/admin/members/${memberId}?tab=audit${page > 1 ? `&auditPage=${page}` : ""}`
+  const href = (page: number) => `/admin/members/${memberId}?tab=${tab}${tab === "audit" ? `&filter=${filter}` : ""}${page > 1 ? `&auditPage=${page}` : ""}`
   return (
     <nav className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm" aria-label="审计历史分页">
       <span className="text-muted-foreground">第 {auditPage.page}/{auditPage.totalPages} 页</span>

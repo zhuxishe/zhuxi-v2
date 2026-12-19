@@ -49,9 +49,13 @@ export default async function InterviewEvalPage({ params }: Props) {
         </div>
         <div className="min-w-0">
           <InterviewEvalForm
+            key={id}
             memberId={id}
             memberName={identity?.full_name ?? "未知"}
             adminName={admin.name}
+            initialInterviewDate={member360.member.interviewDate}
+            interviewer={member360.member.interviewer}
+            initialUpdatedAt={member360.member.updatedAt}
             existing={myEval}
             compositeScores={compositeScores}
           />

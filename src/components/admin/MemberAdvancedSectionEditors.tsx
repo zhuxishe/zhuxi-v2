@@ -9,17 +9,11 @@ import {
 } from "@/app/admin/members/[id]/advanced/actions"
 import { Button } from "@/components/ui/button"
 import type { MemberCenterRecord } from "@/types"
+import { ACCOUNT_FIELDS, normalizeAccountValue, type AccountField } from "@/lib/member-master/account-edit"
+import { adminAuditReasonIsValid } from "@/lib/member-master/audit-reason"
 import { memberFieldLabel } from "./member-center-utils"
 
 const INPUT_CLASS = "min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
-const ACCOUNT_FIELDS = [
-  ["email", "成员邮箱", true],
-  ["user_id", "登录账号 ID（user_id）", true],
-  ["line_user_id", "LINE 用户 ID", true],
-  ["wechat_openid", "微信 OpenID", true],
-  ["membership_type", "会员类型", false],
-  ["record_source", "记录来源", false],
-] as const
 const ROLE_OPTIONS = [
   ["volunteer", "志愿者"],
   ["community_moderator", "社区管理员"],
@@ -73,30 +67,38 @@ function ReasonInput({ value, onChange, disabled }: { value: string; onChange: (
   )
 }
 
-export function MemberAccountAdvancedEditor({ memberId, account }: { memberId: string; account: MemberCenterRecord }) {
+export function MemberAccountAdvancedEditor({ memberId, account, updatedAt }: {
+  memberId: string
+  account: MemberCenterRecord
+  updatedAt: string
+}) {
   const router = useRouter()
-  const [field, setField] = useState<(typeof ACCOUNT_FIELDS)[number][0]>("email")
-  const [value, setValue] = useState(() => typeof account.email === "string" ? account.email : "")
+  const [field, setField] = useState<AccountField>("email")
+  const [value, setValue] = useState(() => recordString(account, "email"))
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const definition = ACCOUNT_FIELDS.find(([key]) => key === field) ?? ACCOUNT_FIELDS[0]
+  const current = normalizeAccountValue(field, recordString(account, field))
+  const normalized = normalizeAccountValue(field, value)
+  const ready = !pending && adminAuditReasonIsValid(reason)
+  const canSave = ready && Boolean(normalized) && normalized !== current
 
-  function changeField(nextField: (typeof ACCOUNT_FIELDS)[number][0]) {
+  function changeField(nextField: AccountField) {
     setField(nextField)
-    setValue(typeof account[nextField] === "string" ? String(account[nextField]) : "")
+    setValue(recordString(account, nextField))
+    setReason("")
     setError(null)
     setMessage(null)
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const normalized = value.trim()
-    if (!definition[2] && !normalized) {
-      setError(`${definition[1]}不能为空`)
-      return
-    }
+  function save(clear: boolean) {
+    if (clear) {
+      if (!ready || !definition[2] || !current) return
+      const consequence = field === "email" ? "此操作不会修改登录邮箱。" : "此操作将解除对应的账号绑定。"
+      if (!window.confirm(`确认清空${definition[1]}「${current}」？${consequence}`)) return
+    } else if (!canSave) return
     if (field === "record_source" && !["app", "line", "legacy", "import", "admin"].includes(normalized)) {
       setError("记录来源必须为玩家端（app）、LINE、历史记录（legacy）、批量导入（import）或后台建立（admin）")
       return
@@ -104,27 +106,34 @@ export function MemberAccountAdvancedEditor({ memberId, account }: { memberId: s
     setError(null)
     setMessage(null)
     startTransition(async () => {
-      const result = await updateAdvancedMemberSectionAction({
-        memberId,
-        section: "account",
-        payload: { [field]: normalized || null },
-        reason,
-      })
-      if (!result.success) {
-        setError(result.error)
-        return
+      try {
+        const result = await updateAdvancedMemberSectionAction({
+          memberId,
+          section: "account",
+          payload: { [field]: clear ? null : normalized },
+          reason,
+          expectedUpdatedAt: updatedAt,
+          ...(clear ? { clearField: field } : {}),
+        })
+        if (!result.success) {
+          setError(result.error)
+          return
+        }
+        setValue(clear ? "" : normalized)
+        setReason("")
+        setMessage(`${definition[1]}${clear ? "已清空" : "已更新"}`)
+        router.refresh()
+      } catch {
+        setError("暂时无法确认修改结果，请刷新核对。")
       }
-      setReason("")
-      setMessage(`${definition[1]}已更新`)
-      router.refresh()
     })
   }
 
   return (
     <section className="rounded-xl border border-rose-200 bg-rose-50 p-4">
       <div className="flex items-center gap-2"><ShieldAlert className="size-4 text-rose-700" aria-hidden="true" /><h3 className="font-semibold text-rose-950">高级账号字段（仅超级管理员）</h3></div>
-      <p className="mt-1 text-xs leading-5 text-rose-900">一次只修改一个字段。清空可空字段会解除对应绑定；账号状态请使用生命周期面板，会员编号请使用上方专用编辑器。</p>
-      <form className="mt-4 grid gap-3 lg:grid-cols-2" onSubmit={save}>
+      <p className="mt-1 text-xs leading-5 text-rose-900">一次只修改一个字段。业务联系邮箱用于成员联系，修改或清空后登录邮箱保持不变。</p>
+      <form className="mt-4 grid gap-3 lg:grid-cols-2" onSubmit={(event) => { event.preventDefault(); save(false) }}>
         <label>
           <span className="mb-1 block text-xs font-medium text-rose-900">字段</span>
           <select value={field} onChange={(event) => changeField(event.target.value as typeof field)} className={INPUT_CLASS} disabled={pending}>
@@ -132,11 +141,23 @@ export function MemberAccountAdvancedEditor({ memberId, account }: { memberId: s
           </select>
         </label>
         <label>
-          <span className="mb-1 block text-xs font-medium text-rose-900">新值{definition[2] ? "（可清空）" : ""}</span>
-          <input value={value} onChange={(event) => setValue(event.target.value)} className={INPUT_CLASS} disabled={pending} placeholder={definition[1]} />
+          <span className="mb-1 block text-xs font-medium text-rose-900">新值</span>
+          {field === "membership_type" ? (
+            <select value={value} onChange={(event) => setValue(event.target.value)} className={INPUT_CLASS} disabled={pending}>
+              {!["player", "staff"].includes(value) ? <option value={value} disabled>{value || "未设置"}</option> : null}
+              <option value="player">玩家（player）</option>
+              <option value="staff">工作人员（staff）</option>
+            </select>
+          ) : (
+            <input type={field === "email" ? "email" : "text"} value={value} onChange={(event) => setValue(event.target.value)} className={INPUT_CLASS} disabled={pending} placeholder={definition[1]} />
+          )}
         </label>
+        <p className="break-all text-xs text-rose-900 lg:col-span-2">当前{definition[1]}为 {current || "未设置"}</p>
         <div className="lg:col-span-2"><ReasonInput value={reason} onChange={setReason} disabled={pending} /></div>
-        <div className="lg:col-span-2 flex justify-end"><Button type="submit" variant="destructive" disabled={pending || reason.trim().length < 4}><Save className="size-4" />{pending ? "保存中" : "保存高级账号字段"}</Button></div>
+        <div className="lg:col-span-2 flex flex-wrap justify-end gap-2">
+          {definition[2] && current ? <Button type="button" variant="outline" disabled={!ready || canSave} onClick={() => save(true)}>清空{definition[1]}</Button> : null}
+          <Button type="submit" variant="destructive" disabled={!canSave}><Save className="size-4" />{pending ? "保存中" : "保存高级账号字段"}</Button>
+        </div>
       </form>
       <ResultMessage error={error} message={message} />
     </section>

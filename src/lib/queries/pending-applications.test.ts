@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({ admin: vi.fn(), client: vi.fn() }))
 vi.mock("@/lib/auth/admin", () => ({ requireAdmin: mocks.admin }))
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.client }))
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: async () => ({ error: { code: "PGRST202" } }) }) }))
 import { fetchIgnoredApplications, fetchPendingApplicationCount, fetchPendingApplicationForApproval, fetchPendingApplications } from "./pending-applications"
 import { fetchDashboardStats } from "./admin"
 
@@ -65,12 +66,13 @@ describe("pending applications with the real Supabase request builder", () => {
       { ...base, id: "step", onboarding_step: 3 }, { ...base, id: "identity", member_identity: null },
       { ...base, id: "ignored", application_ignore: ignoreRecord }, { ...base, id: "test", is_test: true }]
     expect(await fetchPendingApplicationCount()).toBe(2)
-    expect((await fetchDashboardStats()).pending).toBe(2)
+    expect(await fetchDashboardStats()).toEqual({ total: 7, pending: 2, ignored: 1, approved: 1, rejected: 0, unsubmitted: 3, inactive: 0 })
     expect((await fetchPendingApplications()).items.map((item) => item.id)).toEqual([id, "complete"])
     expect(await fetchPendingApplicationForApproval("done")).toBeNull()
     expect(await fetchPendingApplicationForApproval("ignored")).toBeNull()
     expect((await fetchPendingApplicationForApproval(id))?.id).toBe(id)
-    const scope = requests.filter((r) => r.searchParams.has("onboarding_step"))
+    const scope = requests.filter((r) => r.searchParams.has("onboarding_step")
+      && !r.searchParams.get("select")?.includes("member_application_ignores!inner"))
     expect(scope.length).toBeGreaterThan(4)
     for (const request of scope) {
       expect(request.searchParams.get("record_scope")).toBe("eq.current")
@@ -102,7 +104,7 @@ describe("pending applications with the real Supabase request builder", () => {
       { ...base, id: "test-player", is_test: true, status: "approved" },
     ]
 
-    expect(await fetchDashboardStats()).toEqual({ total: 6, pending: 1, approved: 1, rejected: 1 })
+    expect(await fetchDashboardStats()).toEqual({ total: 6, pending: 1, approved: 1, rejected: 1, ignored: 0, unsubmitted: 2, inactive: 1 })
     for (const request of requests) {
       expect(request.searchParams.get("record_scope")).toBe("eq.current")
       expect(request.searchParams.get("account_status")).toBe("eq.active")
@@ -220,5 +222,16 @@ describe("pending applications with the real Supabase request builder", () => {
     await expect(fetchPendingApplications()).rejects.toThrow("无法读取")
     await expect(fetchPendingApplicationForApproval(id)).rejects.toThrow("无法读取")
     await expect(fetchIgnoredApplications()).rejects.toThrow("无法读取已忽略")
+    expect(await fetchDashboardStats()).toBeNull()
+  })
+
+  it("rejects successful HEAD responses without a count instead of displaying zero", async () => {
+    mocks.client.mockReturnValue(createClient("https://pending-test.invalid", "test-key", {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: async () => new Response(null, { status: 200 }) },
+    }))
+    await expect(fetchPendingApplicationCount()).rejects.toThrow("无法读取")
+    await expect(fetchIgnoredApplications()).rejects.toThrow("无法读取已忽略")
+    expect(await fetchDashboardStats()).toBeNull()
   })
 })

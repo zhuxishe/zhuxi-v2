@@ -80,10 +80,16 @@ function isMissingActivityColumn(error: { code: string; message: string } | null
   return (error?.code === "42703" || error?.code === "PGRST204") && error.message.includes(column)
 }
 
-async function fetchPlayerLargeActivities(locale: string, homeLimit?: number): Promise<LargeActivitySummary[]> {
+async function fetchPlayerLargeActivities(
+  locale: string,
+  homeLimit?: number,
+  includeRegistrationRound = false,
+): Promise<LargeActivitySummary[]> {
   if (homeLimit === 0) return []
   const supabase = await createClient()
-  const read = (columns: typeof LARGE_ACTIVITY_CARD_COLUMNS | typeof LARGE_ACTIVITY_COLUMNS) => {
+  const read = (withOrganizer: boolean, withRound: boolean) => {
+    const base = withOrganizer ? LARGE_ACTIVITY_CARD_COLUMNS : LARGE_ACTIVITY_COLUMNS
+    const columns = withRound ? `${base}, registration_round_id` as const : base
     const query = supabase.from("past_event_reviews").select(columns)
       .eq("is_player_visible", true)
       .is("archived_at", null)
@@ -103,10 +109,16 @@ async function fetchPlayerLargeActivities(locale: string, homeLimit?: number): P
       .order("event_date", { ascending: false, nullsFirst: false })
       .order("id", { ascending: true })
   }
-  let result = await read(LARGE_ACTIVITY_CARD_COLUMNS)
-  if (isMissingActivityColumn(result.error, "organizer_name")) result = await read(LARGE_ACTIVITY_COLUMNS)
-  if (result.error) throw result.error
-  return mapLargeRows(result.data, locale)
+  // On older schemas, drop only the missing field so the other one still works.
+  let withOrganizer = true
+  let withRound = includeRegistrationRound
+  for (;;) {
+    const { data, error } = await read(withOrganizer, withRound)
+    if (!error) return mapLargeRows(data, locale)
+    if (withOrganizer && isMissingActivityColumn(error, "organizer_name")) withOrganizer = false
+    else if (withRound && isMissingActivityColumn(error, "registration_round_id")) withRound = false
+    else throw error
+  }
 }
 
 async function fetchLatestCompletedPlayerLargeActivityId(now: Date): Promise<string | null> {
@@ -166,7 +178,7 @@ async function fetchPlayerScripts(
 export async function fetchPlayerActivityHub(
   locale: string,
   now = new Date(),
-  options: { largeLimit?: number; includeLatestBadge?: boolean } = {},
+  options: { largeLimit?: number; includeRegistrationRound?: boolean } = {},
 ) {
   const settings = await fetchPlayerActivitySettings()
   const requestedLargeLimit = options.largeLimit === undefined
@@ -174,9 +186,9 @@ export async function fetchPlayerActivityHub(
     : clampHomeLimit(options.largeLimit, settings.largeHomeLimit)
   const largeLimit = Math.min(requestedLargeLimit, settings.largeHomeLimit)
 
-  const [largeActivities, socialScripts, latestActivityId] = await Promise.all([
+  const [largeActivities, socialScripts] = await Promise.all([
     settings.largeActivitiesEnabled
-      ? fetchPlayerLargeActivities(locale, largeLimit)
+      ? fetchPlayerLargeActivities(locale, largeLimit, options.includeRegistrationRound)
       : Promise.resolve([]),
     settings.socialScriptsEnabled
       ? fetchPlayerScripts(locale, {
@@ -185,15 +197,11 @@ export async function fetchPlayerActivityHub(
         limit: settings.socialHomeLimit,
       })
       : Promise.resolve([]),
-    settings.largeActivitiesEnabled && largeLimit > 0 && options.includeLatestBadge
-      ? fetchLatestCompletedPlayerLargeActivityId(now)
-      : Promise.resolve(null),
   ])
 
   return {
     settings,
     largeActivities: selectLargeActivitiesForHome(largeActivities, now, largeLimit),
-    latestActivityId,
     socialScripts: sortSocialScriptsForHome(socialScripts, settings.socialHomeLimit),
   }
 }
@@ -252,10 +260,7 @@ export async function fetchPlayerLargeActivity(id: string, locale: string, now =
   const coverAspectRatio = resolveLargeActivityCoverAspectRatio(
     "cover_aspect_ratio" in data ? data.cover_aspect_ratio : undefined,
   )
-  const registrationRoundId = "registration_round_id" in data && typeof data.registration_round_id === "string"
-    ? data.registration_round_id
-    : null
-  return { ...activity, coverAspectRatio, latestActivityId, registrationRoundId }
+  return { ...activity, coverAspectRatio, latestActivityId }
 }
 
 export async function fetchPlayerSocialLibrary(locale: string) {

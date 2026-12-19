@@ -16,14 +16,6 @@ export default async function LargeActivityLibraryPage() {
   const now = new Date()
   const sections = await fetchPlayerLargeActivityLibrary(locale, now)
   if (!sections) notFound()
-  const labels = {
-    upcoming: t("badges.upcoming"),
-    latest: t("badges.latest"),
-    cancelled: t("badges.cancelled"),
-    datePending: t("datePending"),
-    locationPending: t("locationPending"),
-    planner: t("plannerLabel"),
-  }
 
   return (
     <div className="space-y-7 px-4 pb-7 pt-3">
@@ -43,7 +35,6 @@ export default async function LargeActivityLibraryPage() {
                 key={activity.id}
                 activity={activity}
                 badge={getLargeActivityBadge(activity, sections.latestActivityId, now)}
-                labels={labels}
                 locale={locale}
                 compact
                 priority={index === 0}
@@ -62,7 +53,6 @@ export default async function LargeActivityLibraryPage() {
                 key={activity.id}
                 activity={activity}
                 badge={getLargeActivityBadge(activity, sections.latestActivityId, now)}
-                labels={labels}
                 locale={locale}
                 compact
                 priority={sections.upcoming.length === 0 && index === 0}

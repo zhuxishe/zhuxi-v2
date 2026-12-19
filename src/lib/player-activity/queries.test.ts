@@ -178,12 +178,63 @@ describe("Player Activity V2 queries", () => {
     expect(largeQuery.eq).toHaveBeenCalledWith("show_on_player_home", true)
     expect(largeQuery.select.mock.calls[0][0]).not.toContain("cover_aspect_ratio")
     expect(largeQuery.select.mock.calls[0][0]).toContain("organizer_name")
+    expect(largeQuery.select.mock.calls[0][0]).not.toContain("registration_round_id")
     expect(largeQuery.limit).toHaveBeenCalledWith(2)
     expect(socialQuery.eq).toHaveBeenCalledWith("show_on_player_activity", true)
     expect(socialQuery.limit).toHaveBeenCalledWith(3)
     expect(result.largeActivities).toHaveLength(1)
     expect(result.largeActivities[0].organizerName).toBe("小林")
     expect(result.socialScripts).toHaveLength(1)
+  })
+
+  it("keeps each activity card's own signup source without scanning the library for dates", async () => {
+    const shared = { status: "published", show_on_player_home: true }
+    const cards = queryResult({
+      data: [
+        { ...shared, id: "external", title: "外部报名", player_home_order: 2, registration_url: "https://example.org" },
+        { ...shared, id: "linked", title: "系统报名", player_home_order: 1, registration_round_id: "round-1" },
+      ],
+      error: null,
+    })
+    createClient
+      .mockResolvedValueOnce(clientFor(queryResult({ data: settings({ social_scripts_enabled: false }), error: null })))
+      .mockResolvedValueOnce(clientFor(cards))
+
+    const { fetchPlayerActivityHub } = await import("./queries")
+    const result = await fetchPlayerActivityHub("zh", new Date(), { includeRegistrationRound: true })
+
+    expect(cards.select.mock.calls[0][0]).toContain("registration_round_id")
+    expect(cards.limit).toHaveBeenCalledWith(2)
+    expect(createClient).toHaveBeenCalledTimes(2)
+    expect(result.largeActivities).toMatchObject([
+      { id: "linked", registrationRoundId: "round-1", registrationUrl: null },
+      { id: "external", registrationRoundId: null, registrationUrl: "https://example.org" },
+    ])
+  })
+
+  it.each([
+    ["organizer_name", "registration_round_id", "round-1", null],
+    ["registration_round_id", "organizer_name", null, "小林"],
+  ] as const)("keeps activity cards working when only %s is missing", async (missing, kept, roundId, organizer) => {
+    const fallback = queryResult({
+      data: [{
+        id: "winter", title: "冬日交流会", status: "published", show_on_player_home: true,
+        [kept]: roundId ?? organizer,
+      }],
+      error: null,
+    })
+    const unavailable = queryResult({ data: null, error: { code: "42703", message: `column ${missing} does not exist` } })
+    createClient
+      .mockResolvedValueOnce(clientFor(queryResult({ data: settings({ social_scripts_enabled: false }), error: null })))
+      .mockResolvedValueOnce({ from: vi.fn().mockReturnValueOnce(unavailable).mockReturnValueOnce(fallback) })
+
+    const { fetchPlayerActivityHub } = await import("./queries")
+    const result = await fetchPlayerActivityHub("zh", new Date(), { includeRegistrationRound: true })
+
+    expect(fallback.select.mock.calls[0][0]).not.toContain(missing)
+    expect(fallback.select.mock.calls[0][0]).toContain(kept)
+    expect(fallback.limit).toHaveBeenCalledWith(2)
+    expect(result.largeActivities[0]).toMatchObject({ registrationRoundId: roundId, organizerName: organizer })
   })
 
   it("reads the cover ratio and signup round for a visible large activity detail", async () => {
@@ -278,9 +329,9 @@ describe("Player Activity V2 queries", () => {
     expect(legacyDetail.select.mock.calls[0][0]).not.toContain("cover_aspect_ratio")
   })
 
-  it("finds the latest badge from all visible activities independently of the menu recommendations", async () => {
-    const menuQuery = queryResult({
-      data: [{ id: "older-recommendation", title: "活动", status: "published", show_on_player_home: true }],
+  it("still finds the latest badge across all visible activities in the full library", async () => {
+    const libraryQuery = queryResult({
+      data: [{ id: "older", title: "活动", status: "published", event_date: "2026-05-01" }],
       error: null,
     })
     const dates = queryResult({
@@ -289,14 +340,15 @@ describe("Player Activity V2 queries", () => {
     })
     createClient
       .mockResolvedValueOnce(clientFor(queryResult({ data: settings({ social_scripts_enabled: false }), error: null })))
-      .mockResolvedValueOnce(clientFor(menuQuery))
+      .mockResolvedValueOnce(clientFor(libraryQuery))
       .mockResolvedValueOnce(clientFor(dates))
 
-    const { fetchPlayerActivityHub } = await import("./queries")
-    const result = await fetchPlayerActivityHub("zh", new Date("2026-07-17T12:00:00+09:00"), { includeLatestBadge: true })
+    const { fetchPlayerLargeActivityLibrary } = await import("./queries")
+    const result = await fetchPlayerLargeActivityLibrary("zh", new Date("2026-07-17T12:00:00+09:00"))
 
-    expect(result.largeActivities.map((item) => item.id)).toEqual(["older-recommendation"])
-    expect(result.latestActivityId).toBe("latest-in-library")
+    expect(libraryQuery.select.mock.calls[0][0]).not.toContain("registration_round_id")
+    expect(result?.latest.map((item) => item.id)).toEqual(["older"])
+    expect(result?.latestActivityId).toBe("latest-in-library")
     expect(dates.eq).toHaveBeenCalledWith("is_player_visible", true)
     expect(dates.eq).toHaveBeenCalledWith("status", "published")
     expect(dates.is).toHaveBeenCalledWith("archived_at", null)

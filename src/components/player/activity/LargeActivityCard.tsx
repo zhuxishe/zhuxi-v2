@@ -1,24 +1,16 @@
 import Image from "next/image"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { CalendarDays, MapPin, UserRound } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { rewriteStorageUrl } from "@/lib/storage-url"
+import type { LargeActivityHomeBadge } from "@/lib/player-activity/registration-badge"
 import type { LargeActivityBadge } from "@/lib/player-activity/selection"
 import type { LargeActivitySummary } from "@/lib/player-activity/types"
 
-interface LargeActivityCardLabels {
-  upcoming: string
-  latest: string
-  cancelled: string
-  datePending: string
-  locationPending: string
-  planner: string
-}
-
 interface LargeActivityCardProps {
   activity: LargeActivitySummary
-  labels: LargeActivityCardLabels
-  badge: LargeActivityBadge | null
+  badge: LargeActivityBadge | LargeActivityHomeBadge | null
   locale: string
   compact?: boolean
   priority?: boolean
@@ -26,12 +18,12 @@ interface LargeActivityCardProps {
 
 export function LargeActivityCard({
   activity,
-  labels,
   badge,
   locale,
   compact = false,
   priority = false,
 }: LargeActivityCardProps) {
+  const t = useTranslations("activity")
   const cover = rewriteStorageUrl(activity.coverUrl)
     ?? "/images/landing/mobile-redesign/activity-large-bg.webp"
 
@@ -39,7 +31,7 @@ export function LargeActivityCard({
     <Link
       href={`/app/scripts/large/${activity.id}`}
       className={cn(
-        "group relative block overflow-hidden border border-white/40 bg-ink shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "group relative flex items-end overflow-hidden border border-white/40 bg-ink shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         compact ? "min-h-[8.25rem] rounded-[20px]" : "min-h-[11.5rem] rounded-[22px]",
       )}
     >
@@ -56,38 +48,40 @@ export function LargeActivityCard({
         )}
       />
       <span className="absolute inset-0 bg-gradient-to-b from-black/8 via-black/20 to-black/82" />
-      <span className={cn("absolute inset-x-0 bottom-0 text-white", compact ? "p-3.5" : "p-4")}>
-        <span className={cn("block heading-display font-semibold leading-tight drop-shadow-sm", badge && "pr-24", compact ? "text-[1.35rem]" : "text-[1.55rem]")}>
-          {activity.title}
-        </span>
-        <span className={cn("flex min-w-0 items-center gap-3 text-[13px] font-medium text-white/92", compact ? "mt-1.5" : "mt-2")}>
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{formatActivityDate(activity, locale, labels.datePending)}</span>
+      <span className={cn("relative flex w-full min-w-0 items-end gap-2 text-white", compact ? "p-3.5" : "p-4")}>
+        <span className="min-w-0 flex-1">
+          <span className={cn("block heading-display font-semibold leading-tight break-words drop-shadow-sm", compact ? "text-[1.35rem]" : "text-[1.55rem]")}>
+            {activity.title}
           </span>
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <MapPin className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{activity.location ?? labels.locationPending}</span>
+          <span className={cn("flex min-w-0 items-center gap-3 text-[13px] font-medium text-white/92", compact ? "mt-1.5" : "mt-2")}>
+            <span className="inline-flex shrink-0 items-center gap-1.5">
+              <CalendarDays className="size-4" aria-hidden="true" />
+              {formatActivityDate(activity, locale, t("datePending"))}
+            </span>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <MapPin className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{activity.location ?? t("locationPending")}</span>
+            </span>
           </span>
+          {activity.organizerName && (
+            <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-white/92">
+              <UserRound className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate" title={activity.organizerName}>{t("plannerLabel")} · {activity.organizerName}</span>
+            </span>
+          )}
         </span>
-        {activity.organizerName && (
-          <span className={cn("mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-white/92", badge && "pr-24")}>
-            <UserRound className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate" title={activity.organizerName}>{labels.planner} · {activity.organizerName}</span>
+        {badge && (
+          <span className={cn(
+            "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap backdrop-blur-md",
+            badge === "open" ? "border-green-100 bg-green-100 text-green-950"
+              : ["cancelled", "closed", "full", "past", "latest"].includes(badge)
+                ? "border-white/40 bg-black/65 text-white"
+                : "border-white/65 bg-white/95 text-primary",
+          )}>
+            {t(`badges.${badge}`)}
           </span>
         )}
       </span>
-      {badge && (
-        <span className={cn(
-          "absolute rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-md",
-          compact ? "bottom-3.5 right-3.5" : "bottom-4 right-4",
-          badge === "cancelled"
-            ? "border-white/35 bg-black/45 text-white/90"
-            : "border-white/65 bg-white/92 text-primary",
-        )}>
-          {labels[badge]}
-        </span>
-      )}
     </Link>
   )
 }

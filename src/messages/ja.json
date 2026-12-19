@@ -978,7 +978,7 @@
     "largeLibraryTitle": "大型イベント",
     "largeLibrarySubtitle": "近く開催されるイベントから、次の出会いを探してみよう",
     "upcomingTitle": "開催予定",
-    "latestTitle": "新着イベント",
+    "latestTitle": "過去のイベント",
     "noUpcoming": "現在、開催予定のイベントはありません",
     "noLatest": "現在、閲覧できる過去のイベントはありません",
     "socialLibraryTitle": "交流シナリオ",
@@ -1024,7 +1024,17 @@
     },
     "badges": {
       "upcoming": "開催予定",
-      "latest": "新着イベント",
+      "today": "本日開催",
+      "ongoing": "開催中",
+      "coming_soon": "受付開始前",
+      "open": "受付中",
+      "full": "満員",
+      "registered": "申込済み",
+      "submitted": "回答済み",
+      "closed": "受付終了",
+      "recap": "開催レポート",
+      "past": "開催終了",
+      "latest": "開催終了",
       "cancelled": "中止"
     }
   },

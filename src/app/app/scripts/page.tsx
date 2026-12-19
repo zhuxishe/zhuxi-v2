@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchPlayerActivityHub } from "@/lib/player-activity/queries"
-import { getLargeActivityBadge } from "@/lib/player-activity/selection"
+import { resolveLargeActivityHomeBadge } from "@/lib/player-activity/registration-badge"
 import { ActivityPageIntro } from "@/components/player/activity/ActivityPageIntro"
 import { ActivitySectionHeader } from "@/components/player/activity/ActivitySectionHeader"
 import { LargeActivityCard } from "@/components/player/activity/LargeActivityCard"
@@ -9,21 +9,17 @@ import { ScriptLibraryEntry } from "@/components/player/activity/ScriptLibraryEn
 import { SocialScriptShelf } from "@/components/player/activity/SocialScriptCards"
 
 export default async function PlayerActivityPage() {
-  await requirePlayer()
+  const player = await requirePlayer()
   const [locale, t] = await Promise.all([
     getLocale(),
     getTranslations("activity"),
   ])
   const now = new Date()
-  const data = await fetchPlayerActivityHub(locale, now, { includeLatestBadge: true })
-  const cardLabels = {
-    upcoming: t("badges.upcoming"),
-    latest: t("badges.latest"),
-    cancelled: t("badges.cancelled"),
-    datePending: t("datePending"),
-    locationPending: t("locationPending"),
-    planner: t("plannerLabel"),
-  }
+  const data = await fetchPlayerActivityHub(locale, now, { includeRegistrationRound: true })
+  const cards = await Promise.all(data.largeActivities.map(async (activity) => ({
+    activity,
+    badge: await resolveLargeActivityHomeBadge(activity, player.memberId, now),
+  })))
 
   return (
     <div className="space-y-3.5 px-4 pb-4 pt-2.5">
@@ -32,14 +28,13 @@ export default async function PlayerActivityPage() {
       {data.settings.largeActivitiesEnabled ? (
         <section>
           <ActivitySectionHeader title={t("largeTitle")} href="/app/scripts/large" actionLabel={t("viewAll")} />
-          {data.largeActivities.length > 0 ? (
+          {cards.length > 0 ? (
             <div className="space-y-2.5">
-              {data.largeActivities.map((activity, index) => (
+              {cards.map(({ activity, badge }, index) => (
                 <LargeActivityCard
                   key={activity.id}
                   activity={activity}
-                  badge={getLargeActivityBadge(activity, data.latestActivityId, now)}
-                  labels={cardLabels}
+                  badge={badge}
                   locale={locale}
                   compact
                   priority={index === 0}

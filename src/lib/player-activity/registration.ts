@@ -4,13 +4,13 @@ import { participationRecordHref } from "@/lib/matching/participation-display"
 import { roundHref } from "@/lib/matching/round-display"
 import { getRoundSubmissionAccess } from "@/lib/matching/round-submission-access"
 import { getSurveyWindowState } from "@/lib/matching/survey-window"
-import { fetchPlayerRound } from "@/lib/queries/player-rounds"
+import { fetchPlayerRound, fetchSubmittedRoundIds } from "@/lib/queries/player-rounds"
 import { effectiveRegistrationStatus } from "./selection"
 import type { LargeActivityRegistrationStatus, LargeActivitySummary } from "./types"
 
 type RegistrationActivity = Pick<LargeActivitySummary,
-  "status" | "registrationUrl" | "registrationStatus" | "registrationDeadline"
-> & { registrationRoundId: string | null }
+  "status" | "registrationRoundId" | "registrationUrl" | "registrationStatus" | "registrationDeadline"
+>
 
 type RegistrationDisplay = {
   source: "manual" | "round"
@@ -41,6 +41,17 @@ export async function resolveLargeActivityRegistration(
   playerId: string,
   now: Date,
 ): Promise<RegistrationDisplay> {
+  // The detail page disables the action even when the round cannot be read.
+  return (await readLargeActivityRegistration(activity, playerId, now, "detail")) ?? CLOSED_ROUND
+}
+
+/** An unavailable round is not evidence that its signup deadline has passed. */
+export async function readLargeActivityRegistration(
+  activity: RegistrationActivity,
+  playerId: string,
+  now: Date,
+  surface: "detail" | "badge",
+): Promise<RegistrationDisplay | null> {
   if (!activity.registrationRoundId) {
     return {
       source: "manual",
@@ -49,29 +60,34 @@ export async function resolveLargeActivityRegistration(
       deadline: activity.registrationDeadline,
     }
   }
-  if (activity.status === "cancelled") return CLOSED_ROUND
+  if (activity.status === "cancelled") return null
 
   try {
     const round = await fetchPlayerRound(activity.registrationRoundId)
     if (!round || round.deleted_at || round.is_test !== false || round.status === "draft"
       || (round.purpose !== "registration" && round.purpose !== "matching")) {
-      return CLOSED_ROUND
+      return null
     }
     const access = await getRoundSubmissionAccess(round, playerId)
-    if (!access.allowed) return CLOSED_ROUND
+    if (!access.allowed) return null
 
     const window = getSurveyWindowState(round, now)
-    if (window === "invalid") return CLOSED_ROUND
+    if (window === "invalid") return null
 
     const capacity = round.capacity
-    if (window === "open" && capacity) {
-      if (capacity.isRegistered) return {
+    // The capacity RPC omits uncapped rounds. A participant's badge stays
+    // personal after signup closes, without changing the detail page action.
+    if (window === "open" || (surface === "badge" && window !== "scheduled")) {
+      const registered = capacity?.isRegistered ?? (
+        surface === "badge" && (await fetchSubmittedRoundIds(playerId, [round.id])).includes(round.id)
+      )
+      if (registered) return {
         source: "round", status: round.purpose === "registration" ? "registered" : "submitted",
         href: participationRecordHref(round.id), deadline: round.survey_end, capacity,
       }
-      if (isRoundCapacityFull(capacity)) return {
-        source: "round", status: "full", href: null, deadline: round.survey_end, capacity,
-      }
+    }
+    if (window === "open" && isRoundCapacityFull(capacity)) return {
+      source: "round", status: "full", href: null, deadline: round.survey_end, capacity,
     }
     return {
       source: "round",
@@ -83,7 +99,7 @@ export async function resolveLargeActivityRegistration(
   } catch (error) {
     unstable_rethrow(error)
     console.error("[large-activity-registration] Failed to load the linked round", error)
-    return CLOSED_ROUND
+    return null
   }
 }
 

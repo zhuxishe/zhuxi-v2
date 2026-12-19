@@ -83,6 +83,7 @@ export function mapLargeActivityRow(
     feeNote: localizedText(raw, locale, "fee_note"),
     capacityNote: localizedText(raw, locale, "capacity_note"),
     registrationUrl: text(raw, "registration_url"),
+    registrationRoundId: text(raw, "registration_round_id"),
     registrationStatus: resolveRegistrationStatus(raw),
     registrationDeadline: text(raw, "registration_deadline"),
     registrationLabel: text(raw, "registration_label"),

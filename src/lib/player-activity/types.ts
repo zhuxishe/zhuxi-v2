@@ -47,6 +47,7 @@ export interface LargeActivitySummary {
   feeNote: string | null
   capacityNote: string | null
   registrationUrl: string | null
+  registrationRoundId: string | null
   registrationStatus: LargeActivityRegistrationStatus
   registrationDeadline: string | null
   registrationLabel: string | null

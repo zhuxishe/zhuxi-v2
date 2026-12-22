@@ -34,7 +34,7 @@ describe("event review page content", () => {
     expect(html).toContain('name="from" value="participation"')
     expect(html).toContain(`returnRound=${roundId}&amp;from=participation`)
     expect(html).toContain(`/app/matching/survey?round=${roundId}&amp;from=participation`)
-    expect(html).toContain("重新检查是否还有其他活动待评")
+    expect(html).toContain(">本场评分已完成。</p>")
   })
 
   it("presents an authorized late submission instead of saying the closed deadline prevents rating", () => {

@@ -17,6 +17,7 @@ vi.mock("@/components/ui/dialog", () => ({
 }))
 import { PlayerRecruitingSheet } from "./PlayerRecruitingSheet"
 import { PlayerRecruitingRoundEntry } from "./PlayerRecruitingRoundEntry"
+import { MatchingSurveyLink } from "@/components/player/MatchingSurveyLink"
 
 const now = "2026-09-29T01:00:00Z"
 const round: PlayerHomeRoundItem = {
@@ -36,9 +37,10 @@ function render(rounds: PlayerHomeRoundItem[], includeActivity = false) {
 }
 
 describe("homepage recruiting entry destinations", () => {
-  it("keeps an unsubmitted matching entry mounted for incomplete-profile or read-failure dialogs", () => {
+  it.each(["matching", "registration"] as const)("keeps the unsubmitted %s link mounted so it can show the review dialog after the check", (purpose) => {
     const onClose = vi.fn()
-    const entry = PlayerRecruitingRoundEntry({ round: { ...round, purpose: "matching" }, locale: "zh", onClose })
+    const entry = PlayerRecruitingRoundEntry({ round: { ...round, purpose }, locale: "zh", onClose })
+    expect(entry.type).toBe(MatchingSurveyLink)
     expect(entry.props.href).toBe("/app/matching/survey?round=round-1")
     expect(entry.props.onClick).toBeUndefined()
     expect(onClose).not.toHaveBeenCalled()
@@ -46,7 +48,7 @@ describe("homepage recruiting entry destinations", () => {
 
   it.each([
     { purpose: "matching" as const, submitted: true },
-    { purpose: "registration" as const, submitted: false },
+    { purpose: "registration" as const, submitted: true },
     { purpose: "announcement" as const, submitted: false },
   ])("retains sheet closing for direct $purpose destinations (submitted=$submitted)", (patch) => {
     const onClose = vi.fn()

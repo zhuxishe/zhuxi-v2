@@ -32,7 +32,7 @@ describe("outstanding activity review dialog", () => {
   it("renders each activity with its own review destination and the exact original signup", () => {
     const html = renderToStaticMarkup(createElement(RegistrationReviewDialog, base))
     expect(html).toContain("活动 A"); expect(html).toContain("活动 B")
-    expect(html).toContain("无需等待对方评分")
+    expect(html).toContain("请先补齐上一轮合拍分数后再报名新活动。您的评价对彼此非常重要！")
     expect(html).toContain(`/app/reviews/new/${matchId}?returnRound=${roundId}&amp;from=participation`)
     expect(html).toContain(`/app/matches/rounds/${matchId}/reviews?returnRound=${roundId}&amp;from=participation`)
     expect(html).toContain("2026/11/18 00:00")

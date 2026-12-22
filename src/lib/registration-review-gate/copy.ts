@@ -8,7 +8,7 @@ export function registrationReviewCopy(locale: string) {
     commentRequired: (count: number) => `${count} 文字以上のコメントが必要です`,
   } : {
     title: "请先完成已结束活动的评分",
-    description: "请在以下每场活动中，由你本人完成对任意一位可评价对象的评分，再报名新活动。无需等待对方评分。",
+    description: "请先补齐上一轮合拍分数后再报名新活动。您的评价对彼此非常重要！",
     review: "去评分", cancel: "暂不评分", back: "返回", retry: "重试", recheck: "已完成，重新检查",
     checking: "正在检查…", failed: "暂时无法确认评分完成情况，请重试。",
     returnToRegistration: "返回原活动报名", ended: "结束时间",

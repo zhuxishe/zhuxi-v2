@@ -17,9 +17,9 @@ export function PlayerRecruitingRoundEntry({ round, locale, onClose }: { round: 
   const Icon = round.purpose === "matching" ? ClipboardList : round.purpose === "registration" ? CalendarDays : Megaphone
   const submitted = round.submitted && round.purpose !== "announcement"
   const href = submitted ? participationRecordHref(round.id) : roundHref(round.id)
-  // Keep the sheet mounted while the matching preflight displays missing-profile/retry dialogs.
-  // A successful navigation unmounts it; cancelling must leave this original entry visible.
-  const closeOnClick = round.purpose === "matching" && !submitted ? undefined : onClose
+  // Both signup types need the link mounted to show review or profile dialogs.
+  // Successful navigation unmounts the sheet. Cancelling leaves the original entry visible.
+  const closeOnClick = submitted || round.purpose === "announcement" ? onClose : undefined
 
   return (
     <Link href={href} onClick={closeOnClick} className="block rounded-2xl border border-primary/15 bg-primary/[0.035] p-4 transition-colors hover:bg-primary/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">

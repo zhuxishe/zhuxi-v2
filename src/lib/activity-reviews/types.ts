@@ -61,6 +61,8 @@ export interface ActivityReviewRound {
   reviewedCount: number
   hasSubmittedFeedback?: boolean
   reviewRequired?: boolean
+  /** The player declared that this matched group never met. */
+  notPlayed?: boolean
   lateReview?: boolean
   participantCount: number
   canReview: boolean

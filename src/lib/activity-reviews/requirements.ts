@@ -1,6 +1,6 @@
 import { isReviewUuid, validReviewReason } from "./validation"
 
-export const REVIEW_REQUIREMENT_STATES = ["pending", "completed", "exempt", "no_target", "unavailable", "not_ended"] as const
+export const REVIEW_REQUIREMENT_STATES = ["pending", "completed", "exempt", "not_played", "no_target", "unavailable", "not_ended"] as const
 export type ReviewRequirementState = typeof REVIEW_REQUIREMENT_STATES[number]
 
 export interface ReviewRequirementParticipant {

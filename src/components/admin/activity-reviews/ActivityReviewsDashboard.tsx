@@ -14,6 +14,8 @@ import type { AdminReviewRequirementsResult } from "@/lib/activity-reviews/requi
 import { ReviewRequirementPanel, type SaveReviewExemptionAction } from "./ReviewRequirementPanel"
 import type { RestoreReviewRegistrationAction } from "@/lib/activity-reviews/restore-registration-types"
 import { ActivityReviewVersion, activityReviewVersionLabel } from "./ActivityReviewVersion"
+import type { AdminActivitySatisfaction, DecideNotPlayedAction } from "@/lib/activity-satisfaction/types"
+import { ActivitySatisfactionPanel } from "./ActivitySatisfactionPanel"
 
 export const ACTIVITY_REVIEW_STATUS_LABELS: Record<ActivityReviewStatus, string> = { unavailable: "未开放", scheduled: "待开放", open: "开放中", closed: "已截止", paused: "已暂停" }
 export interface AdminActivityReviewActions {
@@ -23,12 +25,14 @@ export interface AdminActivityReviewActions {
   moderateReportAction: (input: ModerateActivityReportInput) => Promise<ActivityReviewActionResult>
   setExemptionAction?: SaveReviewExemptionAction
   restoreRegistrationAction?: RestoreReviewRegistrationAction
+  decideNotPlayedAction?: DecideNotPlayedAction
 }
 
-export function ActivityReviewsDashboard({ data, actions, requirements, onNavigate, onSaved }: {
+export function ActivityReviewsDashboard({ data, actions, requirements, satisfaction, onNavigate, onSaved }: {
   data: AdminActivityReviewsData
   actions: AdminActivityReviewActions
   requirements?: AdminReviewRequirementsResult
+  satisfaction?: AdminActivitySatisfaction | null
   onNavigate: (href: string) => void
   onSaved?: () => void
 }) {
@@ -62,6 +66,7 @@ export function ActivityReviewsDashboard({ data, actions, requirements, onNaviga
             <Metric icon={ShieldAlert} label="待处理举报" value={event?.pendingReportCount ?? context.reports.filter((report) => report.status === "pending" || report.status === "reviewing").length} />
           </div>
         </section>
+        {satisfaction ? <ActivitySatisfactionPanel roundId={context.roundId} data={satisfaction} canManage={context.canManageSettings} decideAction={actions.decideNotPlayedAction} onSaved={onSaved} /> : null}
         {requirements && actions.setExemptionAction ? <ReviewRequirementPanel roundId={context.roundId} result={requirements} canManage={context.canManageSettings} memberFilter={data.memberFilter} saveAction={actions.setExemptionAction} onSaved={onSaved} /> : null}
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <ActivityReviewSettingsForm key={`settings:${context.roundId}:${context.settings.version}`} roundId={context.roundId} settings={context.settings} canManage={context.canManageSettings} saveAction={actions.saveSettingsAction} onSaved={onSaved} />

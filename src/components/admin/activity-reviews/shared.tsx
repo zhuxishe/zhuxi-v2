@@ -56,6 +56,7 @@ export function adminReviewErrorMessage(code: string) {
     PEER_REVIEW_NOT_FOUND: "未找到这条评分，请刷新页面核对。",
     PEER_REPORT_NOT_FOUND: "未找到这条举报，请刷新页面核对。",
     PEER_INVALID_INPUT: "提交内容不完整，请检查参与人数、所选成员及操作理由。",
+    PEER_SATISFACTION_NOT_FOUND: "未找到这条未成行申报，玩家可能已改为打分。请刷新页面核对。",
   }
   return messages[code] ?? (code.startsWith("PEER_") ? "保存失败，输入已保留。请刷新核对记录后重试。" : code)
 }

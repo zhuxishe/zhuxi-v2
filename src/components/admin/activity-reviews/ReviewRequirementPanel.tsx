@@ -9,7 +9,7 @@ import { AuditReasonField, fieldClass, MutationFeedback, primaryButtonClass, sec
 import { useUnsavedActivityReviews } from "./use-unsaved-activity-reviews"
 
 const STATE_LABELS: Record<ReviewRequirementState, string> = {
-  pending: "待完成评分", completed: "已完成评分", exempt: "管理员已免除", no_target: "无评价对象，自动免除",
+  pending: "待完成评分", completed: "已完成评分", exempt: "管理员已免除", not_played: "未成行，已免除", no_target: "无评价对象，自动免除",
   unavailable: "评价暂不可提交，暂不限制", not_ended: "活动尚未结束，暂不限制",
 }
 

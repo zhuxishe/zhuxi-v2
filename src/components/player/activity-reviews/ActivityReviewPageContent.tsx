@@ -12,10 +12,15 @@ import { ActivityReviewEditor, formatActivityReviewTime, type ActivityReviewActi
 import { ActivityReviewHistory } from "./ActivityReviewHistory"
 import { ReviewRegistrationReturn } from "@/components/player/ReviewRegistrationReturn"
 import type { RegistrationReturnContext } from "@/lib/registration-review-gate/navigation"
+import type { ActivitySatisfactionState } from "@/lib/activity-satisfaction/types"
+import { ActivitySatisfactionCard } from "./ActivitySatisfactionCard"
+import { ActivityReviewedLine } from "./ActivityReviewedLine"
 
-export function ActivityReviewPageContent({ context, locale, action, initialSelectedMemberId = null, registrationReturn = null }: {
+export function ActivityReviewPageContent({ context, locale, action, initialSelectedMemberId = null, registrationReturn = null, satisfaction = null }: {
   context: ActivityReviewContext; locale: string; action?: ActivityReviewAction; initialSelectedMemberId?: string | null
   registrationReturn?: RegistrationReturnContext | null
+  /** Present only for activities that collect a satisfaction rating. */
+  satisfaction?: ActivitySatisfactionState | null
 }) {
   const copy = activityReviewCopy(locale)
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedMemberId)
@@ -105,10 +110,13 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
       </div>
     </header>
     <ReviewRegistrationReturn context={registrationReturn} locale={locale} completed={reviewedCount > 0} busy={editorBusy} />
-    <div className="rounded-2xl border border-primary/10 bg-primary/5 p-4">
+    {satisfaction ? <>
+      <ActivitySatisfactionCard roundId={context.roundId} initial={satisfaction} locale={locale} />
+      <ActivityReviewedLine count={reviewedCount} locale={locale} />
+    </> : <div className="rounded-2xl border border-primary/10 bg-primary/5 p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Check className="size-4" aria-hidden="true" />{copy.reviewed(reviewedCount)}</p>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{copy.privacy}</p>
-    </div>
+    </div>}
     {!context.eligible || context.status === "unavailable" ? <p role="status" className="rounded-2xl border border-dashed border-border p-5 text-sm leading-6 text-muted-foreground">{copy.unavailableHint}</p> : <>
       {context.lateReview ? <p role="status" className="rounded-xl bg-primary/5 p-3 text-xs leading-5 text-muted-foreground">{canReview ? commentMinLength > 0 ? requiredCommentCopy(locale, commentMinLength).lateHint : copy.lateHint : copy.lateSavedHint}</p>
         : !canReview && <p role="status" className="rounded-xl bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">{copy.closedHint}</p>}

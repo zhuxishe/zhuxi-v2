@@ -64,7 +64,7 @@ export default async function PlayerHomePage() {
   }
   // Required events remain pending after report-only feedback, including late reviews.
   const reviewCopy = activityReviewCopy(locale)
-  const pendingReviewCount = reviewRounds.filter((round) => round.canReview && round.reviewedCount === 0
+  const pendingReviewCount = reviewRounds.filter((round) => round.canReview && round.reviewedCount === 0 && !round.notPlayed
     && (round.reviewRequired || round.status === "open" && !round.hasSubmittedFeedback)).length
   const pendingReviewHref = "/app/matches#participation"
   const recruitingActivities = activityData.largeActivities.filter((activity) => isUpcomingLargeActivity(activity)).slice(0, 3)

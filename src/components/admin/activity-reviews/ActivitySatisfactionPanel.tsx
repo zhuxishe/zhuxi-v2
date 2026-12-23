@@ -3,6 +3,7 @@
 import type { AdminActivitySatisfaction, DecideNotPlayedAction } from "@/lib/activity-satisfaction/types"
 import { activitySatisfactionCopy } from "@/lib/activity-satisfaction/copy"
 import { formatAdminDateTime } from "@/lib/admin-datetime"
+import Link from "next/link"
 import { ActivityNotPlayedList } from "./ActivityNotPlayedList"
 
 const STARS = [5, 4, 3, 2, 1] as const
@@ -19,6 +20,8 @@ export function ActivitySatisfactionPanel({ roundId, data, canManage, decideActi
       <h2 className="font-semibold">{data.kind === "matching" ? "匹配满意度" : "活动满意度"}</h2>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">玩家对{data.kind === "matching" ? "本次匹配体验" : "活动本身"}的 1–5 星评价，选填，与玩家之间的互评分开统计。
         {data.canViewNames ? "你是超级管理员，可以看到每条评价的提交人。" : "这里只显示汇总和不带姓名的意见。"}</p>
+      <p className="mt-1 flex flex-wrap gap-x-4 text-sm"><Link href="/admin/activity-reviews/satisfaction" className="font-medium text-primary hover:underline">对比所有活动</Link>
+        {data.kind === "matching" ? <Link href="/admin/activity-reviews/not-played" className="font-medium text-primary hover:underline">所有活动的未成行申报</Link> : null}</p>
     </div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Metric label="平均分" value={data.average === null ? "—" : data.average.toFixed(1)} />

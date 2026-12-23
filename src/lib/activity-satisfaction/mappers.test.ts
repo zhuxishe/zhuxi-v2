@@ -43,3 +43,25 @@ describe("admin satisfaction mapping", () => {
       group: [{ fullName: "陈一", declared: false }], status: "pending", decisionReason: null, decidedByName: null, decidedAt: null, version: 1, updatedAt: "t" }])
   })
 })
+
+import { mapAdminNotPlayedQueue, mapAdminSatisfactionOverview } from "./mappers"
+
+describe("cross-activity admin mapping", () => {
+  const row = { round_id: "r1", round_name: "一月匹配", is_test: false, member_id: "m1", full_name: "林晓", nickname: null, reason: "schedule", note: "", result_id: "x",
+    named: [], group: [{ full_name: "陈一", declared: false }], status: "reviewed", decision_reason: null, decided_by_name: null, decided_at: null, version: 1, updated_at: "t" }
+  it("keeps the activity on queue rows and the reviewed status", () => {
+    const queue = mapAdminNotPlayedQueue({ rows: [row], total: 31, page: 2, page_size: 30, pending_count: 4 })
+    expect(queue).toMatchObject({ total: 31, page: 2, pageSize: 30, pendingCount: 4 })
+    expect(queue.rows[0]).toMatchObject({ roundId: "r1", roundName: "一月匹配", isTest: false, memberId: "m1", status: "reviewed" })
+  })
+  it("reads an empty or malformed queue as empty", () => {
+    expect(mapAdminNotPlayedQueue(null)).toEqual({ rows: [], total: 0, page: 1, pageSize: 30, pendingCount: 0 })
+  })
+  it("maps overview rows and drops an unknown activity type", () => {
+    const base = { round_id: "r1", round_name: "冬日市集", is_test: true, ended_at: "2027-01-10T10:00:00Z", closes_at: null, participant_count: 40, rated_count: 22, average: "4.36", low_count: 2, not_played_count: 0, pending_count: 0 }
+    expect(mapAdminSatisfactionOverview({ activities: [{ ...base, kind: "event" }, { ...base, kind: "announcement" }, { ...base, round_id: "r2", kind: "matching", average: null, rated_count: 0 }] })).toEqual([
+      { roundId: "r1", roundName: "冬日市集", kind: "event", isTest: true, endedAt: "2027-01-10T10:00:00Z", closesAt: null, participantCount: 40, ratedCount: 22, average: 4.36, lowCount: 2, notPlayedCount: 0, pendingCount: 0 },
+      { roundId: "r2", roundName: "冬日市集", kind: "matching", isTest: true, endedAt: "2027-01-10T10:00:00Z", closesAt: null, participantCount: 40, ratedCount: 0, average: null, lowCount: 2, notPlayedCount: 0, pendingCount: 0 },
+    ])
+  })
+})

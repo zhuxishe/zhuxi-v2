@@ -1,6 +1,6 @@
 import { record, rows } from "@/lib/activity-reviews/mappers"
 import { NOT_PLAYED_REASONS } from "./constants"
-import type { ActivitySatisfactionState, AdminActivitySatisfaction, AdminNotPlayedRow, NotPlayedReason, NotPlayedStatus, SatisfactionRecord } from "./types"
+import type { ActivitySatisfactionState, AdminActivitySatisfaction, AdminNotPlayedQueue, AdminNotPlayedRow, AdminSatisfactionOverviewRow, NotPlayedReason, NotPlayedStatus, SatisfactionRecord } from "./types"
 
 const text = (value: unknown, fallback = "") => typeof value === "string" ? value : fallback
 const nullable = (value: unknown) => typeof value === "string" ? value : null
@@ -31,8 +31,9 @@ export function mapSatisfactionState(value: unknown): ActivitySatisfactionState 
 function mapNotPlayed(r: Record<string, unknown>): AdminNotPlayedRow | null {
   const value = reason(r.reason)
   if (!value) return null
-  const status = ["exempt", "rejected", "auto_exempt"].includes(String(r.status)) ? r.status as NotPlayedStatus : "pending"
+  const status = ["exempt", "rejected", "auto_exempt", "reviewed"].includes(String(r.status)) ? r.status as NotPlayedStatus : "pending"
   return {
+    ...(typeof r.round_id === "string" ? { roundId: r.round_id, roundName: text(r.round_name), isTest: r.is_test === true } : {}),
     memberId: text(r.member_id), fullName: text(r.full_name), nickname: nullable(r.nickname), reason: value, note: text(r.note),
     resultId: text(r.result_id), named: strings(r.named),
     group: rows(r.group).map(g => ({ fullName: text(g.full_name), declared: g.declared === true })),
@@ -54,4 +55,18 @@ export function mapAdminSatisfaction(value: unknown): AdminActivitySatisfaction 
     })),
     notPlayed: rows(r.not_played).map(mapNotPlayed).filter((row): row is AdminNotPlayedRow => row !== null),
   }
+}
+const average = (value: unknown) => value === null || value === undefined ? null : Number(value)
+export function mapAdminNotPlayedQueue(value: unknown): AdminNotPlayedQueue {
+  const r = record(value)
+  return { rows: rows(r.rows).map(mapNotPlayed).filter((row): row is AdminNotPlayedRow => row !== null),
+    total: count(r.total), page: Math.max(1, count(r.page)), pageSize: count(r.page_size) || 30, pendingCount: count(r.pending_count) }
+}
+export function mapAdminSatisfactionOverview(value: unknown): AdminSatisfactionOverviewRow[] {
+  return rows(record(value).activities).flatMap((r) => r.kind === "event" || r.kind === "matching" ? [{
+    roundId: text(r.round_id), roundName: text(r.round_name), kind: r.kind, isTest: r.is_test === true,
+    endedAt: nullable(r.ended_at), closesAt: nullable(r.closes_at), participantCount: count(r.participant_count),
+    ratedCount: count(r.rated_count), average: average(r.average), lowCount: count(r.low_count),
+    notPlayedCount: count(r.not_played_count), pendingCount: count(r.pending_count),
+  }] : [])
 }

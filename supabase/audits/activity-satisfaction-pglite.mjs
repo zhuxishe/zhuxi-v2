@@ -31,6 +31,7 @@ const tests=String.raw`
     for(const m of people) await signup(n,m);await publishMatch(n,people)}
   const untouched=await snapshot()
   await db.exec(read('supabase/migrations/20261223120000_activity_satisfaction.sql'))
+  await db.exec(read('supabase/migrations/20261223180000_activity_satisfaction_admin_views.sql'))
 
   await ok('migration rewrites no version, setting, review or report',async()=>assert.deepEqual(await snapshot(),untouched))
   await ok('every existing activity and draft stays without the rating',async()=>{
@@ -168,6 +169,59 @@ const tests=String.raw`
     const rows=await query('SELECT action,count(*)::int n FROM private.round_satisfaction_audit GROUP BY action ORDER BY action')
     assert.deepEqual(Object.fromEntries(rows.map(r=>[r.action,r.n])),{decided:2,not_played:6,rated:5})
   })
+  const queue=(a,status='pending',page=1,size=30)=>call(a,'admin_list_activity_not_played',[status,page,size])
+  const pending=a=>call(a,'admin_count_pending_activity_not_played')
+  const overview=async(a,n)=>(await call(a,'admin_list_activity_satisfaction_overview')).activities.find(x=>x.round_id===round(n))
+  await ok('the queue lists only declarations that still wait for staff',async()=>{
+    const data=await queue(11)
+    assert.equal(await pending(11),1);assert.deepEqual({total:data.total,count:data.pending_count,n:data.rows.length},{total:1,count:1,n:1})
+    const row=data.rows[0]
+    assert.deepEqual({round:row.round_id,name:row.round_name,member:row.member_id,status:row.status,reason:row.reason,declared:row.group.map(g=>g.declared)},
+      {round:round(31),name:'活动31',member:member(6),status:'pending',reason:'other_noshow',declared:[false]})
+  })
+  await ok('the full list puts waiting declarations first and keeps every status',async()=>{
+    const data=await queue(11,'all')
+    assert.equal(data.total,5);assert.equal(data.rows[0].status,'pending')
+    assert.deepEqual(data.rows.map(r=>r.status).sort(),['auto_exempt','auto_exempt','auto_exempt','pending','rejected'])
+    assert.deepEqual((await queue(11,'all',2,2)).rows.length,2);assert.equal((await queue(11,'all',3,2)).rows.length,1)
+  })
+  await ok('the per-activity list uses the same rows and status',async()=>{
+    const row=(await admin(11,31)).not_played[0]
+    assert.deepEqual({round:row.round_id,status:row.status,member:row.member_id},{round:round(31),status:'pending',member:member(6)})
+  })
+  await ok('the overview has one row per new activity with totals only',async()=>{
+    assert.deepEqual(await overview(11,20),undefined)
+    const event=await overview(11,30)
+    assert.deepEqual({kind:event.kind,p:event.participant_count,rated:event.rated_count,avg:Number(event.average),low:event.low_count,skip:event.not_played_count,wait:event.pending_count},
+      {kind:'event',p:3,rated:3,avg:4,low:1,skip:0,wait:0})
+    const matched=await overview(11,31)
+    assert.deepEqual({kind:matched.kind,rated:matched.rated_count,avg:Number(matched.average),skip:matched.not_played_count,wait:matched.pending_count},
+      {kind:'matching',rated:1,avg:3,skip:1,wait:1})
+    assert.deepEqual({rated:(await overview(11,34)).rated_count,avg:(await overview(11,34)).average,skip:(await overview(11,34)).not_played_count,wait:(await overview(11,34)).pending_count},
+      {rated:0,avg:null,skip:3,wait:0})
+    assert.ok(!JSON.stringify(await call(11,'admin_list_activity_satisfaction_overview')).includes(member(1)))
+  })
+  await ok('a member who reviewed a partner anyway no longer waits for staff',async()=>{
+    await call(6,'player_submit_round_peer_feedback_v2',[round(31),member(5),4,'一二三四五六七八九十一二三四五六七八九十',0,null,null,0,null,true])
+    assert.equal(await pending(11),0);assert.equal((await queue(11)).total,0)
+    assert.equal((await queue(11,'all')).rows.find(r=>r.member_id===member(6)).status,'reviewed')
+    assert.equal((await admin(11,31)).not_played[0].status,'reviewed');assert.equal((await overview(11,31)).pending_count,0)
+  })
+  await ok('a test account counts only inside a test activity',async()=>{
+    await query('UPDATE public.members SET is_test=true WHERE id=$1',[member(3)])
+    assert.equal((await admin(11,30)).rated_count,2);assert.equal((await overview(11,30)).rated_count,2)
+    await query('UPDATE public.match_rounds SET is_test=true WHERE id=$1',[round(30)])
+    assert.equal((await admin(11,30)).rated_count,3);assert.equal((await overview(11,30)).is_test,true)
+    await query('UPDATE public.match_rounds SET is_test=false WHERE id=$1',[round(30)]);await query('UPDATE public.members SET is_test=false WHERE id=$1',[member(3)])
+  })
+  await no('an unknown queue filter is rejected',()=>queue(11,'exempt'),'PEER_SATISFACTION_INVALID')
+  await no('an oversized page is rejected',()=>queue(11,'all',1,101),'PEER_PAGINATION_INVALID')
+  for(const [who,actor] of [['a player',1],['a moderator',12]]) {
+    await no(who+' cannot read the queue',()=>queue(actor),'PEER_ADMIN_REQUIRED')
+    await no(who+' cannot read the pending count',()=>pending(actor),'PEER_ADMIN_REQUIRED')
+    await no(who+' cannot read the overview',()=>call(actor,'admin_list_activity_satisfaction_overview'),'PEER_ADMIN_REQUIRED')
+  }
+  await no('an anonymous visitor cannot read the overview',()=>call(null,'admin_list_activity_satisfaction_overview',[],'anon'),'permission denied')
   await ok('anonymising a member removes their words and their name from others',async()=>{
     await query('UPDATE public.members SET anonymized_at=now() WHERE id=$1',[member(2)])
     assert.equal((await query('SELECT note FROM private.round_satisfaction WHERE round_id=$1 AND member_id=$2',[round(30),member(2)]))[0].note,'')

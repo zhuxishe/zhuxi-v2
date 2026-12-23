@@ -1,7 +1,8 @@
 export type SatisfactionKind = "event" | "matching"
 export type NotPlayedReason = "schedule" | "other_notice" | "other_noshow" | "self_notice" | "self_noshow" | "other"
 export type NotPlayedDecision = "exempt" | "rejected"
-export type NotPlayedStatus = NotPlayedDecision | "auto_exempt" | "pending"
+/** "reviewed": the member reviewed a partner anyway, so nothing waits for staff. */
+export type NotPlayedStatus = NotPlayedDecision | "auto_exempt" | "reviewed" | "pending"
 
 export interface SatisfactionRecord {
   outcome: "rated" | "not_played"
@@ -32,6 +33,10 @@ export type DeclareNotPlayedAction = (input: DeclareNotPlayedInput) => Promise<S
 
 export interface AdminSatisfactionRating { stars: number; tags: string[]; note: string; memberId?: string; fullName?: string; updatedAt?: string }
 export interface AdminNotPlayedRow {
+  /** Present on rows read across activities. */
+  roundId?: string
+  roundName?: string
+  isTest?: boolean
   memberId: string
   fullName: string
   nickname: string | null
@@ -61,3 +66,22 @@ export interface AdminActivitySatisfaction {
 }
 export interface DecideNotPlayedInput { roundId: string; memberId: string; decision: NotPlayedDecision; expectedVersion: number; reason: string }
 export type DecideNotPlayedAction = (input: DecideNotPlayedInput) => Promise<{ success?: boolean; error?: string }>
+
+export type NotPlayedQueueFilter = "pending" | "all"
+export interface AdminNotPlayedQueue { rows: AdminNotPlayedRow[]; total: number; page: number; pageSize: number; pendingCount: number }
+export interface AdminSatisfactionOverviewRow {
+  roundId: string
+  roundName: string
+  kind: SatisfactionKind
+  isTest: boolean
+  endedAt: string | null
+  closesAt: string | null
+  participantCount: number
+  ratedCount: number
+  average: number | null
+  lowCount: number
+  notPlayedCount: number
+  pendingCount: number
+}
+/** "unavailable" means the database has not been upgraded for these views yet. */
+export type AdminSatisfactionResult<T> = { status: "ready"; data: T } | { status: "unavailable" }

@@ -16,7 +16,8 @@ export async function decideActivityNotPlayedAction(input: DecideNotPlayedInput)
       p_round_id: input.roundId, p_member_id: input.memberId, p_decision: input.decision,
       p_expected_version: input.expectedVersion, p_reason: input.reason.trim(),
     })
-    revalidatePath("/admin/activity-reviews")
+    // The sidebar count lives in the admin layout.
+    revalidatePath("/admin", "layout")
     revalidatePath("/app", "layout")
     revalidatePath("/app/matching/survey")
     revalidatePath("/app/matches")

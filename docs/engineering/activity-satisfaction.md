@@ -47,12 +47,23 @@
 - 谁打了几星只有超级管理员能看到，由数据库判断。普通管理员拿到的数据里没有成员编号、姓名和时间。
 - 未成行申报对所有管理员显示姓名，因为确认前需要联系该组。
 
+### 跨活动入口
+
+迁移 `20261223180000_activity_satisfaction_admin_views.sql` 增加两个页面，侧边栏「运营」下可进入：
+
+- **未成行申报** `/admin/activity-reviews/not-played`：所有活动的申报集中在一页，默认只看待确认的，可切换到全部，每页 30 条。可以直接确认免除或不予免除。侧边栏在入口旁显示待确认数量；读取失败时不显示数字，不影响后台其他页面。
+- **活动满意度** `/admin/activity-reviews/satisfaction`：每场活动一行，按结束时间从新到旧，列出平均分、参评人数和参评率、1–2 星数量、未成行和待确认数量。只有汇总数字，点活动名称进入单场详情。
+
+申报状态新增 `reviewed`：玩家申报未成行后又自行评价了搭档，评分要求已经完成，不再需要工作人员确认，也不计入待确认数量。
+
+测试账号只在测试活动里计入统计和列表；正式活动不包含测试账号。
+
 ## 数据与接口
 
 - 版本开关：`private.round_review_versions.satisfaction_enabled`，创建活动时写入，之后不可修改。
 - 数据：`private.round_satisfaction`（每人每场一条）和 `private.round_satisfaction_audit`。均启用 RLS，不向任何客户端角色授权。
 - 实现位于非 API schema `activity_satisfaction`，公开入口为 SECURITY INVOKER 包装：
-  `player_get_activity_satisfaction`、`player_save_activity_satisfaction`、`player_declare_activity_not_played`、`admin_get_activity_satisfaction`、`admin_decide_activity_not_played`。
+  `player_get_activity_satisfaction`、`player_save_activity_satisfaction`、`player_declare_activity_not_played`、`admin_get_activity_satisfaction`、`admin_decide_activity_not_played`，以及跨活动的 `admin_list_activity_not_played`、`admin_count_pending_activity_not_played`、`admin_list_activity_satisfaction_overview`。
 - 迁移以文本补丁方式修改四个既有函数，基线不符时整条迁移回滚：`unified_peer_review.freeze_policy`、`unified_peer_review.track_round`、`registration_review_gate.requirement`（新增 `not_played` 状态）、`player_list_round_peer_review_events`（新增 `not_played` 字段）。
 - 成员匿名化时清空其说明文字、处理理由和相关审计内容，并从他人的指认名单中移除。
 

@@ -1,6 +1,7 @@
 import { headers } from "next/headers"
 import { getAdmin, requireAdmin } from "@/lib/auth/admin"
-import { AdminSidebar } from "@/components/admin/AdminSidebar"
+import { AdminSidebar, type AdminSidebarBadges } from "@/components/admin/AdminSidebar"
+import { fetchPendingNotPlayedCount } from "@/lib/activity-satisfaction/queries"
 
 /** 不需要 admin 保护的路径前缀 */
 const PUBLIC_PREFIXES = ["/admin/login"]
@@ -14,6 +15,11 @@ async function getPathname(): Promise<string> {
   return ""
 }
 
+/** Counts shown beside sidebar entries. A failed read shows no badge. */
+async function sidebarBadges(): Promise<AdminSidebarBadges> {
+  return { notPlayed: await fetchPendingNotPlayedCount() }
+}
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = await getPathname()
 
@@ -24,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (admin) {
       return (
         <div className="flex h-screen bg-background">
-          <AdminSidebar role={admin.role} />
+          <AdminSidebar role={admin.role} badges={await sidebarBadges()} />
           <main className="flex-1 overflow-y-auto">{children}</main>
         </div>
       )
@@ -39,7 +45,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (admin) {
       return (
         <div className="flex h-screen bg-background">
-          <AdminSidebar role={admin.role} />
+          <AdminSidebar role={admin.role} badges={await sidebarBadges()} />
           <main className="flex-1 overflow-y-auto">{children}</main>
         </div>
       )
@@ -52,7 +58,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex h-screen bg-background">
-      <AdminSidebar role={admin.role} />
+      <AdminSidebar role={admin.role} badges={await sidebarBadges()} />
       <main className="flex-1 overflow-y-auto">{children}</main>
     </div>
   )

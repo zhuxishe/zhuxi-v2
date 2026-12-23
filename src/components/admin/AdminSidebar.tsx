@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, Users, Shuffle, BookOpen, Calendar, ShieldCheck, LogOut, XCircle, MessageCircle, ClipboardList, UserRound, Images, MessagesSquare, MessageSquareText, PieChart, Star, Sparkles, UserRoundMinus } from "lucide-react"
+import { LayoutDashboard, Users, Shuffle, BookOpen, Calendar, ShieldCheck, LogOut, XCircle, MessageCircle, ClipboardList, UserRound, Images, MessagesSquare, MessageSquareText, PieChart, Star, Sparkles, UserRoundMinus, CalendarX2, Smile } from "lucide-react"
 import { logoutAdmin } from "@/app/admin/login/actions"
 import type { AdminRole } from "@/types"
 
@@ -12,7 +12,10 @@ interface NavItem {
   label: string
   icon: typeof LayoutDashboard
   superAdminOnly?: boolean
+  /** Key into the counts passed by the layout. */
+  badge?: "notPlayed"
 }
+export type AdminSidebarBadges = Partial<Record<NonNullable<NavItem["badge"]>, number>>
 
 const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   {
@@ -25,6 +28,8 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { href: "/admin/members", label: "成员管理", icon: Users },
       { href: "/admin/matching", label: "匹配管理", icon: Shuffle },
       { href: "/admin/activity-reviews", label: "活动互评", icon: Star },
+      { href: "/admin/activity-reviews/satisfaction", label: "活动满意度", icon: Smile },
+      { href: "/admin/activity-reviews/not-played", label: "未成行申报", icon: CalendarX2, badge: "notPlayed" },
       { href: "/admin/peer-scores", label: "合拍分数", icon: Sparkles, superAdminOnly: true },
       { href: "/admin/matching/cancellations", label: "取消申请", icon: XCircle },
       { href: "/admin/matching/avoidance-requests", label: "拒配申请", icon: UserRoundMinus },
@@ -53,7 +58,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
 ]
 const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items)
 
-export function AdminSidebar({ role }: { role: AdminRole }) {
+export function AdminSidebar({ role, badges = {} }: { role: AdminRole; badges?: AdminSidebarBadges }) {
   const pathname = usePathname()
 
   return (
@@ -69,21 +74,24 @@ export function AdminSidebar({ role }: { role: AdminRole }) {
           <div key={group.label} className="mb-4 last:mb-0">
             <p className="hidden px-3 pb-1.5 text-[10px] font-semibold text-muted-foreground/70 md:block">{group.label}</p>
             <div className="space-y-1">
-              {group.items.filter((item) => !item.superAdminOnly || role === "super_admin").map(({ href, label, icon: Icon }) => {
+              {group.items.filter((item) => !item.superAdminOnly || role === "super_admin").map(({ href, label, icon: Icon, badge }) => {
                 const isActive = isActivePath(pathname, href)
+                const count = badge ? badges[badge] ?? 0 : 0
                 return (
                   <Link
                     key={href}
                     href={href}
-                    title={label}
+                    title={count > 0 ? `${label}（${count} 条待处理）` : label}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:justify-start md:px-3",
+                      "relative flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:justify-start md:px-3",
                       isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     )}
                   >
                     <Icon className="size-4 shrink-0" />
                     <span className="hidden md:inline">{label}</span>
+                    {count > 0 ? <span className={cn("absolute right-1 top-1 min-w-4 rounded-full px-1 text-center text-[10px] font-semibold leading-4 tabular-nums md:static md:ml-auto md:min-w-5 md:text-xs md:leading-5",
+                      isActive ? "bg-primary-foreground text-primary" : "bg-amber-500 text-white")}>{count > 99 ? "99+" : count}</span> : null}
                   </Link>
                 )
               })}

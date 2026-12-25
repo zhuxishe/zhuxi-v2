@@ -19,7 +19,7 @@ describe("unified administration copy and boundaries", () => {
   it("can configure unified matching without a manual minimum roster and preserves legacy instructions", () => {
     const props = { roundId: "round-id", settings, canManage: true, saveAction: success }
     const unified = renderToStaticMarkup(createElement(ActivityReviewSettingsForm, props))
-    expect(unified).toContain("已正式公布匹配的参与者可确认实际交流后评价")
+    expect(unified).toContain("匹配正式公布后，玩家只能评价自己的搭档或同组成员")
     expect(unified).not.toContain("请先确认参与名册，再启用互评")
     const legacy = renderToStaticMarkup(createElement(ActivityReviewSettingsForm, { ...props, settings: { ...settings, reviewSystem: "legacy" } }))
     expect(legacy).toContain("请先确认参与名册，再启用互评")

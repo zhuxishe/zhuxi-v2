@@ -59,7 +59,7 @@ export function ActivityReviewRoster({ context, memberOptions, saveAction, resto
     </div>
     <form onSubmit={submit} className="mt-4 space-y-4">
       {context.settings.version === 0 ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">请先在开放设置中保存时间，随后即可确认名册。</p> : null}
-      {unified ? <p className="rounded-lg bg-primary/5 px-3 py-2 text-sm leading-6 text-primary">{context.settings.autoIncludeSupported === false ? "已正式公布匹配的参与者可确认实际交流后评价。" : "未取消的有效报名作为默认参与名单，无需等候工作人员逐人确认。"}迟到仍算参加；请仅在确认缺席或名单有误时移除成员，避免作废真实互动评分。</p> : null}
+      {unified ? <p className="rounded-lg bg-primary/5 px-3 py-2 text-sm leading-6 text-primary">{context.settings.autoIncludeSupported === false ? "匹配正式公布后，玩家只能评价自己的搭档或同组成员；临时补录的成员没有分组，可与全场互评。" : "未取消的有效报名作为默认参与名单，无需等候工作人员逐人确认。"}迟到仍算参加；请仅在确认缺席或名单有误时移除成员，避免作废真实互动评分。</p> : null}
       <fieldset disabled={disabled} className="space-y-4">
         {selected.length < 2 ? <p role="status" className="text-sm text-muted-foreground">{unified ? "可保存 0 人或 1 人的实际名单；没有其他参与者时不要求提交评分。" : "互评至少需要两名实际到场玩家。"}</p> : null}
         <label className="relative block"><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" /><input aria-label="检索活动名册" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="检索姓名或昵称" className={`${fieldClass} pl-9`} /></label>

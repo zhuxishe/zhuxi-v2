@@ -47,6 +47,8 @@ export interface ActivityReviewParticipant {
   memberId: string
   fullName: string
   nickname: string | null
+  /** Added by staff for this matching activity and in no published group. */
+  attendanceAdded?: boolean
   review: ActivityReview | null
   report: ActivityReport | null
 }
@@ -79,6 +81,8 @@ export interface ActivityReviewContext extends ActivityReviewRound {
   ownNoMatchRequests?: ActivityNoMatchRequest[]
   canRequestNoMatch?: boolean
   eligible: boolean
+  /** Members in the player's own published matching group, including the player. */
+  groupSize?: number
   settings: ActivityReviewSettings
   participants: ActivityReviewParticipant[]
   ownReviews?: ActivityReview[]

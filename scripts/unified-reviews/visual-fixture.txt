@@ -18,6 +18,14 @@ const people = [
   {memberId:id(3),fullName:'陈一',nickname:'橘子汽水'},
   {memberId:id(4),fullName:'周宁',nickname:'阿宁'},
 ]
+// Matching group scope: 'before' always lists the whole activity.
+const groupScreen = ['pair','group','added','event'].includes(screen)
+const everyone = ['林晓','陈一','周宁','沈青','顾南','许乐','何夕','苏木','叶舟','程野'].map((fullName,i)=>
+  ({memberId:id(30+i),fullName,nickname:['小森林','橘子汽水','阿宁','青团','南风','乐乐','夕夕','木木','小舟','野火'][i]}))
+const mates:Record<string,number[]> = {pair:[7],added:[7],group:[2,5,7]}
+const extra = {memberId:id(50),fullName:'江白',nickname:'白桃',attendanceAdded:true}
+const groupPeople = screen==='event'||__BEFORE__ ? [...everyone,...(screen==='added'?[extra]:[])]
+  : [...(mates[screen]??[]).map(i=>everyone[i]),...(screen==='added'?[extra]:[])]
 const context:any = {
   roundId:id(1),title:'示例新匹配活动',status:'open',opensAt:'2026-11-20T00:00:00Z',closesAt:'2026-12-01T00:00:00Z',
   reviewedCount:onePoint?1:0,participantCount:3,canReview:true,canReport:true,eligible:true,total:3,page:1,pageSize:24,search:'',
@@ -41,7 +49,13 @@ function App(){
       <h1 className="mb-1 mt-4 text-xl font-bold">活动后评价</h1>
       <p className="mb-6 text-sm text-muted-foreground">{legacy?'竹溪社11月匹配活动':'示例新匹配活动'} · 林晓</p>
       <MutualReviewForm reviewerId={id(9)} revieweeId={id(2)} matchResultId={id(8)} publicationVersion={1}/>
-    </div> : <ActivityReviewPageContent context={context} locale={locale} action={action} initialSelectedMemberId={id(2)}/>}
+    </div> : <ActivityReviewPageContent context={context} locale={locale} action={action} initialSelectedMemberId={groupScreen?(params.get('selected')?groupPeople[0].memberId:null):id(2)}/>}
   </div>
 }
+if(groupScreen) Object.assign(context,{
+  title:screen==='event'?'示例冬季派对':'示例12月匹配活动',policyVersion:'unified_v2',reviewSystem:'unified',canRequestNoMatch:true,ownNoMatchRequests:[],
+  opensAt:'2026-12-20T00:00:00Z',closesAt:'2026-12-28T00:00:00Z',settings:{...context.settings,reviewSystem:'unified',policyVersion:'unified_v2'},
+  participants:groupPeople.map(p=>({...p,review:null,report:null})),participantCount:groupPeople.length,total:groupPeople.length,historyTargets:[],
+  ...(screen!=='event'&&!__BEFORE__?{groupSize:mates[screen].length+1}:{}),
+})
 createRoot(document.getElementById('root')!).render(<App/> )

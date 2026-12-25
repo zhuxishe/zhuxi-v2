@@ -62,6 +62,7 @@ export type ActivityReviewCopy = typeof zh
 export function activityReviewErrorMessage(error: string | undefined, locale: string) {
   const copy = activityReviewCopy(locale)
   if (/interaction_required|interaction_confirmation_required/i.test(error ?? "")) return activityReviewV2Copy(locale).interactionRequired
+  if (/not_in_group/i.test(error ?? "")) return locale === "ja" ? "マッチングイベントで評価できるのは、同じグループの方だけです。ページを再読み込みして一覧を確認してください。" : "匹配活动只能评价自己的搭档或同组成员，请刷新页面查看名单。"
   if (/no_match_already_requested/i.test(error ?? "")) return locale === "ja" ? "この方については申請済みです。ページを更新して記録を確認してください。" : "你已对这位玩家提交过申请，请刷新查看已有记录。"
   if (/no_match_reason_invalid/i.test(error ?? "")) return activityReviewV2Copy(locale).reasonTooLong
   if (/policy|version_required/i.test(error ?? "")) return locale === "ja" ? "評価の受付方法を確認できません。ページを再読み込みしてください。" : "评价方式已变化，请刷新页面后重试。"

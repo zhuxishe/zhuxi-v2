@@ -76,6 +76,7 @@ jobs:
           node supabase/audits/unified-peer-confirmation-and-requests-pglite.mjs
           node supabase/audits/required-peer-review-comment-pglite.mjs
           node supabase/audits/activity-satisfaction-pglite.mjs
+          node supabase/audits/matching-review-group-scope-pglite.mjs
           node supabase/audits/admin-peer-score-directory-pglite.mjs
           node supabase/audits/questionnaire-templates-pglite.mjs
           node supabase/audits/pending-application-ignore-pglite.mjs

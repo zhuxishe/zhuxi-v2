@@ -2,14 +2,16 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Search, Users } from "lucide-react"
+import { ArrowLeft, Check } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { activityReviewCopy, activityReviewV2Copy } from "@/lib/activity-reviews/copy"
 import { requiredCommentCopy } from "@/lib/activity-reviews/comment"
+import { groupReviewCopy } from "@/lib/activity-reviews/group-copy"
 import type { ActivityReviewActionResult, ActivityReviewContext, ActivityNoMatchRequest as NoMatchRequest } from "@/lib/activity-reviews/types"
 import { ActivityNoMatchRequest } from "./ActivityNoMatchRequest"
 import { ActivityReviewEditor, formatActivityReviewTime, type ActivityReviewAction, type ActivityReviewDraft } from "./ActivityReviewEditor"
 import { ActivityReviewHistory } from "./ActivityReviewHistory"
+import { ActivityReviewParticipants } from "./ActivityReviewParticipants"
 import { ReviewRegistrationReturn } from "@/components/player/ReviewRegistrationReturn"
 import type { RegistrationReturnContext } from "@/lib/registration-review-gate/navigation"
 import type { ActivitySatisfactionState } from "@/lib/activity-satisfaction/types"
@@ -33,6 +35,7 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
   const isV2 = (context.policyVersion ?? context.settings.policyVersion) === "unified_v2"
   const commentMinLength = context.settings.commentMinLength ?? 0
   const v2copy = activityReviewV2Copy(locale)
+  const chooseCopy = context.groupSize ? groupReviewCopy(locale, context.groupSize) : copy
   const requests = new Map((context.ownNoMatchRequests ?? []).map(request => [request.targetMemberId, request]))
   for (const request of Object.values(requestUpdates)) {
     const current = requests.get(request.targetMemberId)
@@ -58,20 +61,6 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
   const historyParticipant = historyTarget ? { ...historyTarget, review: ownReviews.get(historyTarget.memberId) ?? null, report: ownReports.get(historyTarget.memberId) ?? null } : null
   const originalReviews = new Set((context.ownReviews ?? context.participants.flatMap((participant) => participant.review ? [participant.review] : [])).map((review) => review.revieweeId))
   const reviewedCount = context.reviewedCount + Object.entries(updates).filter(([memberId, result]) => result.review && !originalReviews.has(memberId)).length
-  const baseHref = `/app/matches/rounds/${encodeURIComponent(context.roundId)}/reviews`
-  const pages = Math.max(1, Math.ceil(context.total / context.pageSize))
-  const returnQuery = new URLSearchParams()
-  if (registrationReturn) {
-    returnQuery.set("returnRound", registrationReturn.roundId)
-    if (registrationReturn.fromParticipation) returnQuery.set("from", "participation")
-  }
-  const clearHref = returnQuery.size ? `${baseHref}?${returnQuery}` : baseHref
-  function pageHref(page: number) {
-    const params = new URLSearchParams({ page: String(page) })
-    if (context.search) params.set("search", context.search)
-    for (const [key, value] of returnQuery) params.set(key, value)
-    return `${baseHref}?${params}`
-  }
   function selectParticipant(memberId: string) {
     if (editorBusy) return
     setSelectedId(memberId)
@@ -120,32 +109,11 @@ export function ActivityReviewPageContent({ context, locale, action, initialSele
     {!context.eligible || context.status === "unavailable" ? <p role="status" className="rounded-2xl border border-dashed border-border p-5 text-sm leading-6 text-muted-foreground">{copy.unavailableHint}</p> : <>
       {context.lateReview ? <p role="status" className="rounded-xl bg-primary/5 p-3 text-xs leading-5 text-muted-foreground">{canReview ? commentMinLength > 0 ? requiredCommentCopy(locale, commentMinLength).lateHint : copy.lateHint : copy.lateSavedHint}</p>
         : !canReview && <p role="status" className="rounded-xl bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">{copy.closedHint}</p>}
-      <section aria-labelledby="activity-review-participants" className="space-y-3">
-        <div className="flex items-center justify-between gap-2"><h2 id="activity-review-participants" className="text-base font-semibold">{copy.select}</h2><span className="text-xs text-muted-foreground">{copy.participants(context.participantCount)}</span></div>
-        <form action={baseHref} method="get" className="space-y-2" role="search">
-          {registrationReturn && <input type="hidden" name="returnRound" value={registrationReturn.roundId} />}
-          {registrationReturn?.fromParticipation && <input type="hidden" name="from" value="participation" />}
-          <label htmlFor="activity-review-search" className="sr-only">{copy.search}</label>
-          <div className="flex gap-2"><div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" aria-hidden="true" /><input id="activity-review-search" name="search" defaultValue={context.search} maxLength={80} placeholder={copy.searchPlaceholder} className="min-h-11 w-full rounded-xl border border-border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20" /></div><button type="submit" className="min-h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">{copy.searchButton}</button></div>
-          {context.search && <Link href={clearHref} className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline underline-offset-4">{copy.clear}</Link>}
-        </form>
-        {participants.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {participants.map((participant) => <button key={participant.memberId} type="button" onClick={() => selectParticipant(participant.memberId)} aria-pressed={selectedId === participant.memberId} disabled={editorBusy}
-            className={`flex min-h-20 min-w-0 items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60 ${selectedId === participant.memberId ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-card hover:border-primary/40"}`}>
-            <span className="min-w-0 space-y-1"><span className="block break-words text-sm font-semibold">{participant.fullName || copy.unnamed}</span><span className="block break-words text-xs leading-5 text-muted-foreground">{participant.nickname ? `${copy.nickname} · ${participant.nickname}` : copy.noNickname}</span>{participant.report && <span className="block text-[11px] text-muted-foreground">{copy.reportedBadge}</span>}</span>
-            <span className="flex shrink-0 flex-col items-end gap-1"><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${participant.review ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{participant.review ? copy.reviewedBadge : copy.unreviewed}</span>{participant.review && <span className="text-xs font-semibold tabular-nums text-primary">{copy.scoreLabel(participant.review.score)}</span>}</span>
-          </button>)}
-        </div> : <div className="space-y-2 rounded-xl border border-dashed border-border p-5 text-center"><Users className="mx-auto size-5 text-primary/60" aria-hidden="true" /><p className="text-sm font-medium">{copy.empty}</p><p className="text-xs leading-5 text-muted-foreground">{copy.emptyHint}</p></div>}
-        {pages > 1 && <nav aria-label={copy.select} className="flex items-center justify-between gap-2 pt-1">
-          {context.page > 1 ? <Link href={pageHref(context.page - 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-primary"><ChevronLeft className="size-4" aria-hidden="true" />{copy.previous}</Link> : <span />}
-          <span className="text-[11px] tabular-nums text-muted-foreground">{copy.page(context.page, pages)}</span>
-          {context.page < pages ? <Link href={pageHref(context.page + 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-primary">{copy.next}<ChevronRight className="size-4" aria-hidden="true" /></Link> : <span />}
-        </nav>}
-      </section>
+      <ActivityReviewParticipants context={context} participants={participants} selectedId={selectedId} disabled={editorBusy} locale={locale} registrationReturn={registrationReturn} onSelect={selectParticipant} />
       {!historySelection && (selected ? <ActivityReviewEditor key={selected.memberId} roundId={context.roundId} participant={selected} canReview={canReview} canReport={context.canReport} lateReview={context.lateReview} reviewSystem={context.reviewSystem ?? context.settings.reviewSystem} policyVersion={context.policyVersion ?? context.settings.policyVersion} commentMinLength={commentMinLength} locale={locale} action={action}
         draft={drafts[selected.memberId]} onDraftChange={(draft) => setDrafts((previous) => ({ ...previous, [selected.memberId]: draft }))} onBusyChange={setEditorBusy}
         onSaved={(result) => saveResult(selected.memberId, result)} />
-        : participants.length > 0 && <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/20 p-5 text-center"><p className="text-sm font-medium">{copy.choose}</p><p className="text-xs leading-5 text-muted-foreground">{copy.chooseHint}</p></div>)}
+        : participants.length > 0 && <div className="space-y-2 rounded-2xl border border-dashed border-border bg-muted/20 p-5 text-center"><p className="text-sm font-medium">{chooseCopy.choose}</p><p className="text-xs leading-5 text-muted-foreground">{chooseCopy.chooseHint}</p></div>)}
       {isV2 && selected && <ActivityNoMatchRequest key={`no-match:${selected.memberId}`} roundId={context.roundId} targetMemberId={selected.memberId} targetName={selected.fullName || copy.unnamed} existing={requests.get(selected.memberId)} canRequest={context.canRequestNoMatch === true} locale={locale} onSaved={request => setRequestUpdates(previous => ({ ...previous, [request.targetMemberId]: request }))} />}
     </>}
     {historySuccess && <p role="status" className="rounded-xl bg-primary/7 px-4 py-3 text-sm text-primary">{historySuccess}</p>}

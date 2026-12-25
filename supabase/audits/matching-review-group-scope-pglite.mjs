@@ -58,6 +58,10 @@ const tests=String.raw`
   await ok('migration rewrites no version, setting, review or report',async()=>assert.deepEqual(await audit(),untouched))
   await no('migration refuses to run twice',()=>db.exec(read(migration)),'already exists')
   await db.exec('ROLLBACK')
+  const readers=async()=>({events:await call(1,'player_list_round_peer_review_events'),one:await context(1,40),three:await context(3,40),four:await context(4,40)})
+  const slow=await readers()
+  await db.exec(read('supabase/migrations/20261225140000_matching_review_scope_speed.sql'))
+  await ok('the faster readers return the same answers and rewrite nothing',async()=>{assert.deepEqual(await readers(),slow);assert.deepEqual(await audit(),untouched)})
 
   await ok('a pair sees only the partner',async()=>{
     const ctx=await context(1,40)
@@ -148,6 +152,14 @@ const tests=String.raw`
     assert.equal((await rate(1,4,43,5)).review.score,5)
   })
   await ok('old registration activities still list every participant',async()=>assert.deepEqual(await names(1,1),ids(2)))
+  await ok('the target list agrees with the pair rule for every member of every activity',async()=>{
+    const rows=await query('SELECT count(*)::int pairs,count(*) FILTER(WHERE unified_peer_review.pair_allowed(r.id,a.id,b.id))::int allowed, '+
+      'count(*) FILTER(WHERE unified_peer_review.pair_allowed(r.id,a.id,b.id) IS DISTINCT FROM COALESCE(b.id=ANY(t.ids),true))::int different '+
+      'FROM public.match_rounds r CROSS JOIN public.members a CROSS JOIN LATERAL (SELECT unified_peer_review.review_targets(r.id,a.id) ids OFFSET 0) t '+
+      'JOIN public.members b ON b.id<>a.id ')
+    assert.equal(rows[0].different,0);assert.ok(rows[0].allowed>0&&rows[0].allowed<rows[0].pairs)
+  })
+  await no('a player cannot call the internal target list',()=>as(1,()=>query('SELECT unified_peer_review.review_targets($1,$2)',[round(40),member(1)])),'permission denied')
   await no('a player cannot call the internal scope helper',()=>as(1,()=>query('SELECT unified_peer_review.pair_allowed($1,$2,$3)',[round(40),member(1),member(3)])),'permission denied')
   await no('an anonymous visitor still cannot read reviews',()=>call(null,'player_get_round_peer_reviews',[round(40),'',1,24],'anon'),'permission denied')
   console.log('PASS '+passed+' matching group scope checks')

@@ -1,15 +1,15 @@
 import type {
   PeerScoreDirectoryControls, PeerScoreDirectoryDirection, PeerScoreDirectoryReviewWindow,
-  PeerScoreDirectorySort, PeerScoreDirectoryStatus, PeerScoreSampleStatus,
+  PeerScoreDirectorySort, PeerScoreDirectoryStatus, PeerScoreSampleStatus, PeerPublicationFilter,
 } from "@/types/member-peer-score-directory"
 
 export const PEER_SCORE_STATUS_LABELS: Record<PeerScoreSampleStatus, string> = {
-  ready: "样本达标", accumulating: "积累中", unrated: "暂无有效评分",
+  ready: "样本达标", accumulating: "未达标", unrated: "暂无有效评分",
 }
 export const PEER_SCORE_DIRECTORY_STATUSES: Array<{ value: PeerScoreDirectoryStatus; label: string }> = [
   { value: "all", label: "全部成员" },
   { value: "ready", label: "样本达标" },
-  { value: "accumulating", label: "积累中" },
+  { value: "accumulating", label: "未达标" },
   { value: "unrated", label: "暂无有效评分" },
 ]
 export const PEER_SCORE_DIRECTORY_SORTS: Array<{ value: PeerScoreDirectorySort; label: string }> = [
@@ -26,13 +26,23 @@ export const PEER_SCORE_DIRECTORY_WINDOWS: Array<{ value: PeerScoreDirectoryRevi
   { value: "30d", label: "近 30 天" },
 ]
 
-export type PeerScoreDirectorySearchParams = Partial<Record<"search" | "status" | "window" | "sort" | "direction" | "page", string | string[]>>
+export const PUBLICATION_FILTERS: Array<{ value: PeerPublicationFilter; label: string }> = [
+  { value: "all", label: "全部展示状态" },
+  { value: "locked", label: "未开放" },
+  { value: "accumulating", label: "累积中" },
+  { value: "published", label: "已公开分数" },
+  { value: "manual", label: "手动指定" },
+  { value: "paused", label: "暂停公开" },
+]
+
+export type PeerScoreDirectorySearchParams = Partial<Record<"publication" | "search" | "status" | "window" | "sort" | "direction" | "page", string | string[]>>
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value
 
 export function normalizePeerScoreDirectoryControls(input: PeerScoreDirectorySearchParams = {}): PeerScoreDirectoryControls {
   const requestedPage = first(input.page) ?? ""
   const page = /^\d+$/.test(requestedPage) ? Number(requestedPage) : 1
   return {
+    publication: PUBLICATION_FILTERS.find((item) => item.value === first(input.publication))?.value ?? "all",
     search: Array.from((first(input.search) ?? "").trim()).slice(0, 100).join(""),
     status: PEER_SCORE_DIRECTORY_STATUSES.find((item) => item.value === first(input.status))?.value ?? "all",
     reviewWindow: PEER_SCORE_DIRECTORY_WINDOWS.find((item) => item.value === first(input.window))?.value ?? "all",
@@ -45,6 +55,7 @@ export function normalizePeerScoreDirectoryControls(input: PeerScoreDirectorySea
 export function peerScoreDirectoryHref(controls: PeerScoreDirectoryControls, page: number): string {
   const query = new URLSearchParams()
   if (controls.search) query.set("search", controls.search)
+  if (controls.publication !== "all") query.set("publication", controls.publication)
   if (controls.status !== "all") query.set("status", controls.status)
   if (controls.reviewWindow !== "all") query.set("window", controls.reviewWindow)
   if (controls.sort !== "latest_review_at") query.set("sort", controls.sort)

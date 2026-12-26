@@ -8,14 +8,19 @@ import { normalizeMemberPeerScoreDetail } from "@/lib/queries/member-peer-score-
 import { detailMemberId, detailRoundIds, memberPeerScoreDetailFixture } from "@/lib/queries/__fixtures__/member-peer-score-detail"
 
 function fixture() { return normalizeMemberPeerScoreDetail(memberPeerScoreDetailFixture(), detailMemberId) }
-const render = (data = fixture()) => renderToStaticMarkup(createElement(MemberPeerScoreDetail, { data }))
+const render = (data = fixture()) => renderToStaticMarkup(createElement(MemberPeerScoreDetail, { data, publication: {
+  member_id: detailMemberId, state: "published", score: 4.3, mode: "auto", manual_score: null,
+  auto_score: 4.3, published_at: "2026-11-18T18:00:00Z", version: 1, history: [],
+} }))
 
 describe("member peer-score detail display", () => {
-  it("separates the trial score from the currently published operational score and preserves player comments", () => {
+  it("separates the live, published and historical scores and preserves player comments", () => {
     const html = render()
     expect(html).toContain("林青"); expect(html).toContain("竹叶"); expect(html).toContain("ZX001")
     expect(html).toContain("3.8 / 5"); expect(html).toContain("4.9 / 5")
-    expect(html).toContain("会员端当前显示"); expect(html).toContain("后台试算")
+    expect(html).toContain("玩家端当前显示"); expect(html).toContain("实时计算分")
+    expect(html).toContain("4.3 分"); expect(html).toContain("历史运营分与备注（不参与当前展示）")
+    expect(html).toContain("手动调整"); expect(html).toContain("暂停公开")
     expect(html).toContain("交流时很照顾新成员。")
     expect(html).toContain("指标发布人"); expect(html).toContain("管理员甲")
     expect(html).toContain("指标最近修改人"); expect(html).toContain("管理员乙")
@@ -37,6 +42,10 @@ describe("member peer-score detail display", () => {
 
   it("includes associated activities without ratings and distinguishes cancelled signup from roster inclusion", () => {
     const html = render()
+    expect(html).toContain("只统计收到有效评分的活动，同一场只计一次")
+    expect(html).toMatch(/收到有效评分的活动<\/dt><dd[^>]*>3 场<\/dd>/)
+    expect(html).toContain("全部关联活动（4 场）")
+    expect(html).toContain("未收到有效评分的场次不计入玩家端活动数")
     expect(html).toContain("尚未收到评价的活动")
     expect(html).toContain("本场暂无有效评价")
     expect(html).toContain("报名已取消")

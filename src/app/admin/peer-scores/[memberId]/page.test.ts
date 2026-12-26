@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), fetch: vi.fn() }))
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), fetch: vi.fn(), publication: vi.fn() }))
+vi.mock("@/lib/queries/admin-peer-publication", () => ({ fetchAdminPeerPublication: mocks.publication }))
 vi.mock("@/lib/auth/admin", () => ({ requireAdmin: mocks.auth }))
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }))
 vi.mock("@/lib/queries/member-peer-score-detail", async original => ({ ...await original<typeof import("@/lib/queries/member-peer-score-detail")>(), fetchMemberPeerScoreDetail: mocks.fetch }))
@@ -11,6 +12,7 @@ import { detailMemberId, detailRoundIds, memberPeerScoreDetailFixture } from "@/
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mocks.publication.mockResolvedValue({ member_id: detailMemberId, state: "locked", mode: "auto", score: null, version: 0, auto_score: null, manual_score: null, published_at: null, history: [] })
   mocks.auth.mockResolvedValue({ id: "admin", name: "管理员", role: "super_admin" })
   mocks.fetch.mockResolvedValue({ status: "ready", data: normalizeMemberPeerScoreDetail(memberPeerScoreDetailFixture(), detailMemberId) })
 })
@@ -21,21 +23,27 @@ describe("administrator peer-score member route", () => {
     const html = renderToStaticMarkup(await Page(props({ validity: "all", roundId: detailRoundIds[0], page: "1" })))
     expect(html).toContain("成员合拍分数详情")
     expect(html).toContain("林青")
+    expect(mocks.publication).toHaveBeenCalledWith(detailMemberId)
+    expect(html).toContain("未开放")
+    expect(html).not.toContain(">手动调整<")
     expect(mocks.fetch).toHaveBeenCalledWith(detailMemberId, { validity: "all", roundId: detailRoundIds[0], page: 1, pageSize: 20 })
   })
   it("does not read data before administrator authorization completes", async () => {
     mocks.auth.mockRejectedValueOnce(new Error("denied"))
     await expect(Page(props())).rejects.toThrow("denied")
     expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(mocks.publication).not.toHaveBeenCalled()
   })
   it("returns not found before reading data for an ordinary administrator", async () => {
     mocks.auth.mockResolvedValueOnce({ id: "admin", name: "管理员", role: "admin" })
     await expect(Page(props())).rejects.toThrow("not-found")
     expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(mocks.publication).not.toHaveBeenCalled()
   })
   it("returns not found for a malformed ID or a member outside the directory scope", async () => {
     await expect(Page({ ...props(), params: Promise.resolve({ memberId: "invalid" }) })).rejects.toThrow("not-found")
     expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(mocks.publication).not.toHaveBeenCalled()
     mocks.fetch.mockResolvedValueOnce({ status: "not_found" })
     await expect(Page(props())).rejects.toThrow("not-found")
   })
@@ -48,6 +56,13 @@ describe("administrator peer-score member route", () => {
     expect(html).not.toContain("该成员暂无有效单项评价")
     expect(html).toContain(`validity=all&amp;roundId=${detailRoundIds[0]}`)
     log.mockRestore()
+  })
+  it("preserves review access and disables writes when publication data is unavailable", async () => {
+    mocks.publication.mockResolvedValueOnce(null)
+    const html = renderToStaticMarkup(await Page(props()))
+    expect(html).toContain("暂时无法确认玩家端展示状态")
+    expect(html).toContain("收到的活动评价")
+    expect(html).not.toContain(">手动调整<")
   })
   it("distinguishes an unapplied database feature from an empty score", async () => {
     mocks.fetch.mockResolvedValueOnce({ status: "unavailable" })

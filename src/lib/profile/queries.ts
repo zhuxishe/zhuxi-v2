@@ -4,6 +4,7 @@ import { canCurrentUserUseReservedNickname } from "./nickname-permissions"
 import type {
   AdminMemberProfileMetrics,
   CommunityMemberProfileMetrics,
+  CompatibilityState,
   CompatibilityStatus,
   MemberLevel,
   PlayerProfileSummary,
@@ -64,7 +65,13 @@ export class ProfileDataError extends Error {
   }
 }
 
-interface PlayerProfileSummaryRow {
+interface PlayerCompatibilityRow {
+  compatibility_score: number | null
+  compatibility_status: CompatibilityStatus
+  compatibility_state?: CompatibilityState
+}
+
+interface PlayerProfileSummaryRow extends PlayerCompatibilityRow {
   member_id: string
   member_number: string | null
   status: string
@@ -77,8 +84,6 @@ interface PlayerProfileSummaryRow {
   department: string | null
   personal_avatar_path: string | null
   level: number
-  compatibility_score: number | null
-  compatibility_status: CompatibilityStatus
   activity_count: number
   last_activity_at: string | null
   community_profile_id: string | null
@@ -91,12 +96,10 @@ interface PlayerProfileSummaryRow {
   quiz_complete: boolean
 }
 
-interface CommunityMemberProfileMetricsRow {
+interface CommunityMemberProfileMetricsRow extends PlayerCompatibilityRow {
   profile_id: string
   school_name: string | null
   level: number
-  compatibility_score: number | null
-  compatibility_status: CompatibilityStatus
   activity_count: number
 }
 
@@ -130,6 +133,10 @@ interface AdminMemberProfileMetricsRow {
 }
 
 interface ProfileRpcMap {
+  get_my_peer_activities: {
+    args: undefined
+    returns: unknown
+  }
   get_my_profile_summary: {
     args: undefined
     returns: PlayerProfileSummaryRow
@@ -224,6 +231,32 @@ export async function fetchMyProfileSummary(): Promise<PlayerProfileSummary> {
   return mapPlayerProfileSummary(row)
 }
 
+export async function fetchMyPeerActivities() {
+  const rows = await callProfileRpc("get_my_peer_activities")
+  if (!Array.isArray(rows)) throw new ProfileDataError("PROFILE_RESPONSE_INVALID")
+  return rows.map((row): { id: string; title: string; activity_date: string | null; location?: string } => {
+    if (!row || typeof row.id !== "string" || typeof row.title !== "string"
+      || (row.activity_date !== null && typeof row.activity_date !== "string")) {
+      throw new ProfileDataError("PROFILE_RESPONSE_INVALID")
+    }
+    return { id: row.id, title: row.title, activity_date: row.activity_date }
+  })
+}
+
+function playerCompatibility(row: PlayerCompatibilityRow): Pick<PlayerProfileSummary,
+  "compatibilityScore" | "compatibilityStatus" | "compatibilityState"> {
+  const { compatibility_state: state, compatibility_score: score } = row
+  // Only the pre-migration RPC may omit the three-state field.
+  const visible = (state === undefined || state === "published")
+    && row.compatibility_status === "published" && score != null
+    && Number.isFinite(score) && score >= 1 && score <= 5
+  return {
+    compatibilityScore: visible ? score : null,
+    compatibilityStatus: visible ? "published" : "pending",
+    compatibilityState: state,
+  }
+}
+
 function mapPlayerProfileSummary(row: PlayerProfileSummaryRow): PlayerProfileSummary {
   return {
     memberId: row.member_id,
@@ -239,8 +272,7 @@ function mapPlayerProfileSummary(row: PlayerProfileSummaryRow): PlayerProfileSum
     personalAvatarPath: row.personal_avatar_path,
     personalAvatarUrl: profileAvatarUrl(row.personal_avatar_path),
     level: memberLevel(row.level),
-    compatibilityScore: row.compatibility_score,
-    compatibilityStatus: row.compatibility_status,
+    ...playerCompatibility(row),
     activityCount: row.activity_count,
     lastActivityAt: row.last_activity_at,
     communityProfileId: row.community_profile_id,
@@ -284,8 +316,7 @@ export async function fetchCommunityMemberProfileMetrics(
     profileId: row.profile_id,
     schoolName: row.school_name,
     level: memberLevel(row.level),
-    compatibilityScore: row.compatibility_score,
-    compatibilityStatus: row.compatibility_status,
+    ...playerCompatibility(row),
     activityCount: row.activity_count,
   }
 }

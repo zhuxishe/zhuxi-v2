@@ -37,6 +37,23 @@ describe("member peer score directory query", () => {
     })
     expect(result).toMatchObject({ status: "ready", data: { sort, direction: "asc", sampleStatus: "ready" } })
   })
+  it.each(["locked", "accumulating", "published", "manual", "paused"])("combines %s publication filtering with the original column controls", async publication => {
+    const selected = { publication, window: "30d", sort: "sample_status", direction: "asc" }
+    const active = publication === "manual" || publication === "published"
+    const summary = {
+      state: active ? "published" : publication === "paused" ? "accumulating" : publication,
+      score: active ? 4.7 : null, mode: ["manual", "paused"].includes(publication) ? publication : "auto",
+    }
+    const member = { ...emptyMember, publication: { ...summary, note: "EXTRA" } }
+    mocks.rpc.mockResolvedValueOnce({ data: { ...response, publication, members: [member] }, error: null })
+    const result = await fetchMemberPeerScoreDirectory(selected)
+    expect(mocks.rpc).toHaveBeenCalledWith("admin_list_member_peer_scores", expect.objectContaining({
+      p_publication: publication, p_sort: "sample_status", p_direction: "asc", p_review_window: "30d",
+    }))
+    expect(result).toMatchObject({ status: "ready", data: { members: [{ publication: summary }] } })
+    expect(JSON.stringify(result)).not.toContain("EXTRA")
+    await expect(fetchMemberPeerScoreDirectory(selected)).rejects.toThrow("数据格式无效")
+  })
   it("allows member numbers when permitted by the database response", async () => {
     const numbered = { ...response, can_view_member_number: true, members: [{ ...emptyMember, member_number: "102" }] }
     mocks.rpc.mockResolvedValueOnce({ data: numbered, error: null })
@@ -68,7 +85,7 @@ describe("member peer score directory query", () => {
 describe("peer score directory URL controls", () => {
   it("normalizes malformed controls and limits search by Unicode code point", () => {
     expect(normalizePeerScoreDirectoryControls({ page: "1e3", status: "bad", window: "bad", sort: "bad", direction: "bad" })).toEqual({
-      search: "", page: 1, status: "all", reviewWindow: "all", sort: "latest_review_at", direction: "desc",
+      search: "", publication: "all", page: 1, status: "all", reviewWindow: "all", sort: "latest_review_at", direction: "desc",
     })
     expect(normalizePeerScoreDirectoryControls({ search: "🧩".repeat(105), page: "1000001" })).toMatchObject({ search: "🧩".repeat(100), page: 1_000_000 })
   })

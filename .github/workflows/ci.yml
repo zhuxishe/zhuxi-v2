@@ -78,6 +78,7 @@ jobs:
           node supabase/audits/activity-satisfaction-pglite.mjs
           node supabase/audits/matching-review-group-scope-pglite.mjs
           node supabase/audits/admin-peer-score-directory-pglite.mjs
+          node supabase/audits/peer-publications-pglite.mjs
           node supabase/audits/questionnaire-templates-pglite.mjs
           node supabase/audits/pending-application-ignore-pglite.mjs
           node supabase/audits/member-review-directory-pglite.mjs

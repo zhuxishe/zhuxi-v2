@@ -8,14 +8,14 @@ import { RecentActivitiesCard } from './RecentActivitiesCard'
 import { OpenRoundCard } from './OpenRoundCard'
 import { ProfileSections } from './ProfileSections'
 import { ProfileData, unwrap } from './profile-data'
-import { filterMiniActivitiesByMember, MiniActivityItem, MiniActivityRow } from './profile-activities'
+import { loadProfileActivities, type MiniProfileActivities } from './load-profile-activities'
 import { buildMiniRoundCardState, MiniOpenRound } from '../../lib/round-state'
 import { loadMiniRoundState } from '../../lib/open-round'
 import './index.scss'
 
 export default function Profile() {
   const [profile, setProfile] = useState<ProfileData | null>(null)
-  const [activities, setActivities] = useState<MiniActivityItem[]>([])
+  const [activities, setActivities] = useState<MiniProfileActivities | null>(null)
   const [openRound, setOpenRound] = useState<MiniOpenRound | null>(null)
   const [hasSubmission, setHasSubmission] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -47,15 +47,10 @@ export default function Profile() {
       }, { single: true })
       setProfile(data)
       try {
-        const activityRows = await supabaseQuery<MiniActivityRow[]>('activity_records', {
-          select: 'id,title,location,activity_date,participant_ids',
-          order: 'activity_date.desc',
-          limit: '200',
-        })
-        setActivities(filterMiniActivitiesByMember(activityRows, data.id).slice(0, 10))
+        setActivities(await loadProfileActivities(data.id, data.status === 'approved', unwrap(data.member_dynamic_stats)?.activity_count ?? 0))
       } catch (err) {
         console.warn('加载活动记录失败:', err)
-        setActivities([])
+        setActivities(null)
       }
 
       try {
@@ -83,8 +78,8 @@ export default function Profile() {
   return (
     <View className="profile">
       <OpenRoundCard card={roundCard} />
-      <ProfileStatsCard activityCount={stats?.activity_count || 0} reviewCount={stats?.review_count || 0} avgReviewScore={stats?.avg_review_score ?? null} />
-      <RecentActivitiesCard activities={activities} />
+      <ProfileStatsCard activityCount={activities?.count ?? null} reviewCount={stats?.review_count || 0} avgReviewScore={stats?.avg_review_score ?? null} />
+      <RecentActivitiesCard activities={activities?.rows ?? null} rated={activities?.rated ?? false} />
       <ProfileSections profile={profile} />
       <View className="logout-btn" onClick={handleLogout}><Text className="logout-text">退出登录</Text></View>
     </View>

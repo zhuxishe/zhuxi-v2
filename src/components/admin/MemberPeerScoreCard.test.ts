@@ -20,13 +20,14 @@ const data: MemberPeerScore = {
 describe("member peer score trial card", () => {
   it("clearly separates a qualified trial from public profile scores and exposes read-only provenance", () => {
     const html = renderToStaticMarkup(createElement(MemberPeerScoreCard, { result: { status: "ready", data } }))
-    expect(html).toContain("长期合拍分（后台试算）")
+    expect(html).toContain("长期合拍分（实时计算）")
     expect(html).toContain("4.3 / 5")
     expect(html).toContain("2 人")
     expect(html).toContain("3 场")
     expect(html).toContain("4 条")
-    expect(html).toContain("不会自动公开")
-    expect(html).toContain("不改变会员端合拍分或匹配算法")
+    expect(html).toContain("03:00 自动更新")
+    expect(html).toContain("只统计收到有效评分的活动，同一场只计一次")
+    expect(html).toContain("手动调整与暂停公开单独管理")
     expect(html).toContain("4.17")
     expect(html).toContain("迎新派对")
     expect(html).toContain("2026-10-10 21:00")

@@ -1,9 +1,13 @@
 import Link from "next/link"
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
 import { formatAdminDate, formatAdminDateTime } from "@/lib/admin-datetime"
+import { PEER_SCORE_STATUS_LABELS } from "@/lib/member-master/peer-score-directory-controls"
+import { RATED_ACTIVITY_COUNT_HELP } from "@/lib/member-master/peer-publication"
 import type { MemberPeerScoreDetail as Detail, MemberPeerScoreDetailFilters, PeerScoreDetailReview } from "@/types/member-peer-score-detail"
+import type { AdminPeerPublication } from "@/types/admin-peer-publication"
+import { PeerPublicationPanel } from "./PeerPublicationPanel"
+import { LegacyOperationalScore } from "./LegacyOperationalScore"
 
-const SAMPLE_LABELS = { ready: "样本达标", accumulating: "积累中", unrated: "暂无有效评分" }
 const linkClass = "inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 const cardClass = "rounded-xl border border-border bg-card p-4 sm:p-5"
 
@@ -15,14 +19,12 @@ export function memberPeerScoreDetailHref(memberId: string, filters: MemberPeerS
   return `/admin/peer-scores/${encodeURIComponent(memberId)}${query.size ? `?${query}` : ""}`
 }
 
-export function MemberPeerScoreDetail({ data }: { data: Detail }) {
+export function MemberPeerScoreDetail({ data, publication = null }: { data: Detail; publication?: AdminPeerPublication | null }) {
   const { member, summary, filters, operationalScore } = data
   const byReviewer = new Map<string, PeerScoreDetailReview[]>()
   for (const review of data.reviews) byReviewer.set(review.reviewerId, [...(byReviewer.get(review.reviewerId) ?? []), review])
   const summaries = new Map(data.reviewers.map(reviewer => [reviewer.reviewerId, reviewer]))
   const pages = Math.max(1, Math.ceil(data.total / filters.pageSize))
-  const currentDisplay = operationalScore?.status === "published" && operationalScore.score !== null ? `${operationalScore.score.toFixed(1)} / 5` : "待评估"
-
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <Link href="/admin/peer-scores" className={`${linkClass} -ml-2`}><ArrowLeft className="size-4" aria-hidden="true" />返回合拍分数名单</Link>
     <section className={cardClass} aria-labelledby="peer-score-member-name">
@@ -38,43 +40,24 @@ export function MemberPeerScoreDetail({ data }: { data: Detail }) {
       </div>
     </section>
 
+    <PeerPublicationPanel publication={publication} />
     <section className={cardClass} aria-labelledby="peer-score-summary-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="peer-score-summary-title" className="font-semibold">长期合拍分（后台试算）</h3>
-        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{SAMPLE_LABELS[summary.sampleStatus]}</span>
+        <h3 id="peer-score-summary-title" className="font-semibold">实时互评统计</h3>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{PEER_SCORE_STATUS_LABELS[summary.sampleStatus]}</span>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="试算分数" value={summary.score === null ? "暂无有效评分" : `${summary.score.toFixed(1)} / 5`} />
+        <Metric label="实时计算分" value={summary.score === null ? "暂无有效评分" : `${summary.score.toFixed(1)} / 5`} />
         <Metric label="不同评价人数" value={`${summary.reviewerCount} 人`} />
         <Metric label="收到有效评分的活动" value={`${summary.activityCount} 场`} />
         <Metric label="有效评分记录" value={`${summary.reviewCount} 条`} />
       </dl>
-      <p className="mt-4 text-sm leading-6">{summary.eligibleForPublication ? "已满足 2 位不同评价人、3 场活动的样本门槛。" : "公开样本门槛为 2 位不同评价人、3 场活动。"}当前仅供后台试算，不会自动替换会员端分数。</p>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">先计算每位评价人跨活动有效评分的均值，再对评价人等权平均。此处使用全部有效单项评价，不随下方筛选或分页改变；旧五项评价、A/B/C/D 和运营分不计入。</p>
+      <p className="mt-4 text-sm leading-6">{summary.eligibleForPublication ? "已满足 2 位不同评价人、3 场活动的样本门槛。" : "公开样本门槛为 2 位不同评价人、3 场活动。"}自动分每天于日本时间 03:00 更新，实时计算分可能与当前公开分不同。</p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">{RATED_ACTIVITY_COUNT_HELP}实时分按每位评价人的有效单项评分均值等权计算，不受下方筛选或分页影响。</p>
       {summary.latestReviewAt && <p className="mt-2 text-xs text-muted-foreground">最近收到有效评分：{formatAdminDateTime(summary.latestReviewAt)}（日本时间）</p>}
     </section>
 
-    <section className={cardClass} aria-labelledby="peer-score-operational-title">
-      <h3 id="peer-score-operational-title" className="font-semibold">会员端当前合拍分与运营备注</h3>
-      {operationalScore ? <>
-        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Metric label="会员端当前显示" value={currentDisplay} />
-          <Metric label="后台保存的运营分" value={operationalScore.score === null ? "未记录" : `${operationalScore.score.toFixed(1)} / 5`} />
-          <Metric label="展示状态" value={operationalScore.status === "published" ? "已发布" : "待评估"} />
-          <Metric label="分数来源" value={operationalScore.source === "manual" ? "人工维护" : "初始分"} />
-        </dl>
-        <div className="mt-4 border-t border-border pt-4">
-          <h4 className="text-sm font-medium">运营备注</h4>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{operationalScore.internalNote?.trim() || "暂无运营备注"}</p>
-        </div>
-        <dl className="mt-3 grid gap-2 text-xs leading-5 text-muted-foreground sm:grid-cols-2">
-          <div><dt className="inline">指标发布人：</dt><dd className="inline">{operationalScore.publishedByName || "未记录"}</dd></div>
-          <div><dt className="inline">指标最近修改人：</dt><dd className="inline">{operationalScore.updatedByName || "未记录"}</dd></div>
-          <div><dt className="inline">指标发布时间：</dt><dd className="inline">{formatAdminDateTime(operationalScore.publishedAt, "未发布")}</dd></div>
-          <div><dt className="inline">指标更新时间：</dt><dd className="inline">{formatAdminDateTime(operationalScore.updatedAt, "未记录")}</dd></div>
-        </dl>
-      </> : <p role="status" className="mt-3 text-sm text-muted-foreground">尚无运营分记录，会员端显示待评估。</p>}
-    </section>
+    <LegacyOperationalScore operationalScore={operationalScore} />
 
     <section id="peer-score-reviews" className={`${cardClass} scroll-mt-5`} aria-labelledby="peer-score-reviews-title">
       <h3 id="peer-score-reviews-title" className="font-semibold">收到的活动评价</h3>
@@ -96,8 +79,8 @@ export function MemberPeerScoreDetail({ data }: { data: Detail }) {
       </form>
 
       {data.activities.length > 0 && <details className="mt-4 rounded-lg border border-border px-3 py-2">
-        <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">活动记录与评分汇总（{data.activities.length} 场）</summary>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">按报名、互评名册及评价记录列出全部关联活动。报名或列入名册不等同于已签到；场均分仅供查看该活动。</p>
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">全部关联活动（{data.activities.length} 场）</summary>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">这里还列出仅有报名或互评名册记录的活动。未收到有效评分的场次不计入玩家端活动数。</p>
         <div className="my-3 grid gap-3 md:grid-cols-2">
           {data.activities.map(activity => <article key={activity.roundId} className="rounded-lg bg-muted/30 p-3">
             <h4 className="break-words text-sm font-medium">{activity.name || "未命名活动"}</h4>

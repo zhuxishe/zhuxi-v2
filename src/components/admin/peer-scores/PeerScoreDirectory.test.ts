@@ -8,8 +8,8 @@ import type { MemberPeerScoreDirectory } from "@/types/member-peer-score-directo
 const controls = normalizePeerScoreDirectoryControls()
 const data: MemberPeerScoreDirectory = {
   members: [
-    { memberId: "rated", fullName: "林秋", nickname: "竹叶", memberNumber: "101", score: 4.5, reviewerCount: 2, activityCount: 3, reviewCount: 4, latestReviewAt: "2026-11-18T03:00:00Z", sampleStatus: "ready" },
-    { memberId: "unrated", fullName: "新成员", nickname: null, memberNumber: "102", score: null, reviewerCount: 0, activityCount: 0, reviewCount: 0, latestReviewAt: null, sampleStatus: "unrated" },
+    { publication: { state: "published", score: 4.7, mode: "manual" }, memberId: "rated", fullName: "林秋", nickname: "竹叶", memberNumber: "101", score: 4.5, reviewerCount: 2, activityCount: 3, reviewCount: 4, latestReviewAt: "2026-11-18T03:00:00Z", sampleStatus: "ready" },
+    { publication: { state: "locked", score: null, mode: "auto" }, memberId: "unrated", fullName: "新成员", nickname: null, memberNumber: "102", score: null, reviewerCount: 0, activityCount: 0, reviewCount: 0, latestReviewAt: null, sampleStatus: "unrated" },
   ], total: 2, page: 1, pageSize: 30, sort: "latest_review_at", direction: "desc", sampleStatus: "all", canViewMemberNumber: true,
 }
 
@@ -21,8 +21,12 @@ describe("peer score directory presentation", () => {
     expect(html).toContain("4.5")
     expect(html).toContain("暂无有效评分")
     expect(html).toContain("样本达标")
-    expect(html).toContain("达标不会自动公开")
-    expect(html).toContain("会员端原有合拍分保持不变")
+    expect(html).toContain("03:00 更新自动分")
+    expect(html).toContain("活动数与玩家端一致，只统计收到有效评分的活动，同一场只计一次。")
+    expect(html).toContain("4.7 分")
+    expect(html).toContain("手动指定")
+    expect(html).toContain("未开放")
+    expect(html).toContain('name="publication"')
     expect(html).toContain("2026-11-18 12:00")
     expect(html).toContain('href="/admin/peer-scores/rated"')
     expect(html.match(/href="\/admin\/peer-scores\/rated"/g)).toHaveLength(1)
@@ -45,10 +49,10 @@ describe("peer score directory presentation", () => {
     expect(html).toContain('placeholder="姓名或昵称"')
   })
   it("keeps filters on pagination links and uses wrapping controls for narrow screens", () => {
-    const selected = normalizePeerScoreDirectoryControls({ search: "林秋", status: "ready", window: "7d", sort: "activity_count", direction: "asc", page: "2" })
+    const selected = normalizePeerScoreDirectoryControls({ search: "林秋", publication: "manual", status: "ready", window: "7d", sort: "activity_count", direction: "asc", page: "2" })
     const html = renderToStaticMarkup(createElement(PeerScoreDirectory, { result: { status: "ready", data: { ...data, total: 90, page: 2 } }, controls: selected, canSearchMemberNumber: true }))
     expect(html).toContain("第 2 / 3 页")
-    expect(html).toContain('href="/admin/peer-scores?search=%E6%9E%97%E7%A7%8B&amp;status=ready&amp;window=7d&amp;sort=activity_count&amp;direction=asc&amp;page=3"')
+    expect(html).toContain('href="/admin/peer-scores?search=%E6%9E%97%E7%A7%8B&amp;publication=manual&amp;status=ready&amp;window=7d&amp;sort=activity_count&amp;direction=asc&amp;page=3"')
     for (const [name, value] of [["status", "ready"], ["window", "7d"], ["sort", "activity_count"], ["direction", "asc"]]) {
       expect(html).toContain(`name="${name}" value="${value}"`)
     }

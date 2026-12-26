@@ -1,3 +1,4 @@
+import { normalizePublicationSummary } from "./admin-peer-publication"
 import { requireSuperAdmin } from "@/lib/auth/admin"
 import { createClient } from "@/lib/supabase/server"
 import { normalizePeerScoreDirectoryControls, PEER_SCORE_DIRECTORY_SORTS, PEER_SCORE_DIRECTORY_STATUSES, isPeerScoreDirectoryDirection, type PeerScoreDirectorySearchParams } from "@/lib/member-master/peer-score-directory-controls"
@@ -34,6 +35,7 @@ function member(value: unknown, canViewNumber: boolean): PeerScoreDirectoryMembe
     || (item.score !== null && (typeof item.score !== "number" || !Number.isFinite(item.score) || item.score < 1 || item.score > 5))
     || !["ready", "accumulating", "unrated"].includes(String(item.sample_status))) throw new Error(INVALID_DATA)
   const result: PeerScoreDirectoryMember = {
+    ...(item.publication !== undefined && { publication: normalizePublicationSummary(item.publication) }),
     memberId: item.member_id, memberNumber: nullableText(item.member_number), fullName: item.full_name, nickname: nullableText(item.nickname),
     score: item.score as number | null, reviewerCount: count(item.reviewer_count), activityCount: count(item.activity_count),
     reviewCount: count(item.review_count), latestReviewAt: nullableText(item.latest_review_at), sampleStatus: item.sample_status as PeerScoreDirectoryMember["sampleStatus"],
@@ -71,13 +73,20 @@ export async function fetchMemberPeerScoreDirectory(input: PeerScoreDirectorySea
     const { data, error } = await client.rpc(RPC_NAME, {
       p_search: controls.search, p_page: page, p_page_size: PAGE_SIZE,
       p_sort: controls.sort, p_direction: controls.direction, p_sample_status: controls.status,
+      ...(controls.publication !== "all" && { p_publication: controls.publication }),
       ...(controls.reviewWindow !== "all" && { p_review_window: controls.reviewWindow }),
     })
     if (error) {
       if (["PGRST202", "42883"].includes(error.code ?? "") && error.message.includes(RPC_NAME)) return { status: "unavailable" }
       throw new Error(`合拍分数名单读取失败：${error.message}`)
     }
-    return { status: "ready", data: normalizeMemberPeerScoreDirectory(data, admin.role === "super_admin") }
+    const directory = normalizeMemberPeerScoreDirectory(data, admin.role === "super_admin")
+    const filter = controls.publication
+    if (filter !== "all" && (record(data).publication !== filter
+      || directory.members.some(({ publication }) => publication?.state !== filter && publication?.mode !== filter))) {
+      throw new Error(INVALID_DATA)
+    }
+    return { status: "ready", data: directory }
   }
   const result = await readPage(controls.page)
   if (result.status === "ready") {

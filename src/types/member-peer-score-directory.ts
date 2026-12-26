@@ -1,10 +1,15 @@
+import type { PeerPublicationState, PeerPublicationSummary } from "./admin-peer-publication"
+
 export type PeerScoreDirectorySort = "score" | "reviewer_count" | "activity_count" | "review_count" | "sample_status" | "latest_review_at"
 export type PeerScoreDirectoryDirection = "asc" | "desc"
 export type PeerScoreSampleStatus = "ready" | "accumulating" | "unrated"
 export type PeerScoreDirectoryStatus = "all" | PeerScoreSampleStatus
 export type PeerScoreDirectoryReviewWindow = "all" | "7d" | "30d"
 
+export type PeerPublicationFilter = "all" | PeerPublicationState | "manual" | "paused"
+
 export interface PeerScoreDirectoryControls {
+  publication: PeerPublicationFilter
   search: string
   status: PeerScoreDirectoryStatus
   reviewWindow: PeerScoreDirectoryReviewWindow
@@ -14,6 +19,7 @@ export interface PeerScoreDirectoryControls {
 }
 
 export interface PeerScoreDirectoryMember {
+  publication?: PeerPublicationSummary
   memberId: string
   memberNumber: string | null
   fullName: string

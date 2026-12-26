@@ -1,0 +1,89 @@
+import {createRoot} from 'react-dom/client'
+import {PlayerHomeStatus} from '@/components/player/home/PlayerHomeStatus'
+import {ProfileSummaryCard} from '@/components/player/profile/ProfileSummaryCard'
+import CommunityProfilePage from '@/app/app/community/profile/[memberId]/page'
+import {MemberPeerScoreDetail} from '@/components/admin/peer-scores/MemberPeerScoreDetail'
+import {PeerScoreDirectory} from '@/components/admin/peer-scores/PeerScoreDirectory'
+import {PeerPublicationPanel} from '@/components/admin/peer-scores/PeerPublicationPanel'
+import {normalizePeerScoreDirectoryControls} from '@/lib/member-master/peer-score-directory-controls'
+import {detailMemberId,memberPeerScoreDetailFixture} from '@/lib/queries/__fixtures__/member-peer-score-detail'
+import {normalizeMemberPeerScoreDetail} from '@/lib/queries/member-peer-score-detail'
+import zh from '@/messages/zh.json'
+import ja from '@/messages/ja.json'
+const root = createRoot(document.getElementById('root'))
+let view='published', controls=normalizePeerScoreDirectoryControls()
+window.demoLocale='zh'
+const pub={member_id:detailMemberId,state:'published',score:3.8,mode:'auto',auto_score:3.8,manual_score:null,
+  published_at:'2026-12-25T18:00:00Z',version:1,history:[]}
+const members=['林青','林夏','小春','青山'].map((fullName,i)=>({
+  memberId:detailMemberId.slice(0,-1)+(i+1),fullName,nickname:['竹叶','雨音','风铃','千山'][i],memberNumber:'ZX00'+(i+1),
+  score:[3.8,4.2,null,4.7][i],reviewerCount:[2,3,0,4][i],activityCount:[3,2,0,3][i],reviewCount:[3,4,0,6][i],
+  latestReviewAt:i===2?null:['2026-11-16T10:00:00Z','2026-11-15T10:00:00Z',null,'2026-11-13T10:00:00Z'][i],
+  sampleStatus:['ready','accumulating','unrated','ready'][i],
+  publication:i===0?pub:{...pub,member_id:detailMemberId.slice(0,-1)+(i+1),state:['published','accumulating','locked','published'][i],
+    score:i===3?4.5:null,auto_score:i===3?4.7:null,published_at:i===3?pub.published_at:null,manual_score:i===3?4.5:null,mode:i===3?'manual':'auto',history:[]}
+}))
+let selected=members[0]
+window.demoSave=input=>{
+  const item=selected.publication
+  const next=input.mode==='manual'?input.score:input.mode==='auto'?item.auto_score:null
+  item.history.unshift({created_at:new Date().toISOString(),actor:'管理员甲',reason:input.reason,note:input.note,
+    before_mode:item.mode,after_mode:input.mode,before_score:item.score,after_score:next})
+  Object.assign(item,{mode:input.mode,state:next?'published':'accumulating',score:next,manual_score:input.score,version:item.version+1})
+  draw()
+  return {success:true}
+}
+function show(next){view=next;draw();window.scrollTo(0,0)}
+window.previewLink=href=>{
+  if(href==='/admin/peer-scores'){controls=normalizePeerScoreDirectoryControls();show('directory')}
+  else if(href.startsWith('/admin/peer-scores?')){
+    controls=normalizePeerScoreDirectoryControls(Object.fromEntries(new URL(href,'https://example.org').searchParams))
+    draw()
+  }else if(href.startsWith('/admin/peer-scores/')){
+    selected=members.find(m=>href.includes(m.memberId))||members[0]
+    show('admin')
+  }
+}
+document.addEventListener('submit',event=>{
+  if(view==='directory'){event.preventDefault();controls=normalizePeerScoreDirectoryControls(Object.fromEntries(new FormData(event.target)));draw()}
+})
+function Directory(){
+  const active=members.filter(m=>(!controls.search||[m.fullName,m.nickname,m.memberNumber].join(' ').includes(controls.search))&&
+    (controls.status==='all'||controls.status===m.sampleStatus)&&
+    (controls.reviewWindow==='all'||Date.parse(m.latestReviewAt)>Date.now()-parseInt(controls.reviewWindow)*86400000)&&
+    (['all',m.publication.state,m.publication.mode].includes(controls.publication)))
+  const key={reviewer_count:'reviewerCount',activity_count:'activityCount',review_count:'reviewCount',score:'score',latest_review_at:'latestReviewAt',sample_status:'sampleStatus'}[controls.sort]
+  const val=m=>key==='sampleStatus'?['unrated','accumulating','ready'].indexOf(m.sampleStatus):key==='latestReviewAt'?Date.parse(m[key]):m[key]
+  active.sort((a,b)=>(key!=='sampleStatus'&&Number(a.score===null)-Number(b.score===null))||(controls.direction==='asc'?1:-1)*(val(a)-val(b)))
+  return <PeerScoreDirectory result={{status:'ready',data:{...controls,members:active,total:active.length,pageSize:30,canViewMemberNumber:true}}} controls={controls} canSearchMemberNumber/>
+}
+async function draw(){
+  const state=view==='published'?pub.state:view
+  const score=state==='published'?pub.score:null
+  const activityCount=view==='locked'?0:view==='accumulating'?1:3
+  const level=activityCount===3?2:1
+  const isJa=window.demoLocale==='ja'
+  const messages=isJa?ja:zh
+  const status=messages.playerHome.status,profile=messages.profile
+  const levelLabel=profile.levels[level]
+  window.demoProfile={profile:{id:'viewer',nickname:'竹叶',avatarKind:'preset',presetAvatar:'bamboo',joinedAt:'2026-10-10'},
+    metrics:{level,schoolName:'早稲田大学',activityCount,compatibilityState:state,compatibilityScore:score},photos:[],treeholes:[]}
+  const community=await CommunityProfilePage({params:{memberId:'viewer'}})
+  const buttons={locked:'未开放',accumulating:'累积中',published:'达标玩家',directory:'后台名单',admin:'分数管理'}
+  const data=normalizeMemberPeerScoreDetail(memberPeerScoreDetailFixture(),detailMemberId)
+  root.render(<>
+    <div id="tools"><b>竹溪社 · 合拍分</b>{Object.entries(buttons).map(([key,label])=><button key={key} aria-pressed={view===key} onClick={()=>{selected=members[0];show(key)}}>{label}</button>)}
+      <button onClick={()=>{window.demoLocale=isJa?'zh':'ja';draw()}}>{isJa?'中文':'日本語'}</button>
+      <small>本地预览 · 虚拟成员 · 刷新重置</small></div>
+    {view==='admin'&&selected!==members[0]?<div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6"><h2 className="text-xl font-semibold">{selected.fullName} · {selected.nickname}</h2><PeerPublicationPanel publication={{...selected.publication}} /></div>:view==='admin'?<MemberPeerScoreDetail data={data} publication={{...pub}}/>:view==='directory'?<Directory/>:
+      <div id="player" className="player-app-theme bg-background" key={view+window.demoLocale}>
+        <div id="home"><PlayerHomeStatus title={status.title} compatibility={{state,score}}
+          growth={{label:status.growth,value:levelLabel,hint:status.activityCount.replace('{count}',activityCount),href:'#'}}/></div>
+        <div id="profile"><h1 className="heading-display text-[2rem] font-semibold leading-tight tracking-tight" style={{marginBottom:12}}>{profile.title}</h1>
+          <ProfileSummaryCard avatarUrl={null} nickname="竹叶" fullName="林青" schoolName="早稲田大学" memberNumber="ZX001" level={level} levelLabel={levelLabel}
+            matchScore={score} matchScoreState={state} activityCount={activityCount} labels={{...profile,memberNumber:profile.number,editProfile:profile.editProfileAria}}/></div>
+        <section id="community">{community}</section>
+      </div>}
+  </>)
+}
+draw()

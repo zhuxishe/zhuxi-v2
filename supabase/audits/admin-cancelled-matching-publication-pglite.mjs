@@ -1,5 +1,6 @@
 // Full migration replay and real TS matching/board/publication checks with isolated players.
 import assert from 'node:assert/strict'
+import { installCronRecorder } from './peer-publications-operations.mjs'
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -55,7 +56,14 @@ try {
     ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;`)
   const directory = root+'supabase/migrations/'
   for (const file of readdirSync(directory).filter(file=>file.endsWith('.sql')).sort()) {
-    try { await db.exec(readFileSync(directory+file,'utf8')) } catch (e) {throw Error(file+' '+e.message)}
+    let sql = readFileSync(directory+file,'utf8')
+    // PGlite has no background worker. Record the real job registration and
+    // execute the full initialization SQL in the same migration replay.
+    if (file === '20261226062343_peer_publication_schedule.sql') {
+      await installCronRecorder(db)
+      sql = sql.replace('CREATE EXTENSION IF NOT EXISTS pg_cron;', '')
+    }
+    try { await db.exec(sql) } catch (e) {throw Error(file+' '+e.message)}
   }
   // Import valid historical registration inputs. Re-enable every trigger before the first
   // operation under test; from here on the real workflow uses normal authenticated RPCs.

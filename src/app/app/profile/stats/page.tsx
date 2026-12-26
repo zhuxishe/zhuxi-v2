@@ -3,17 +3,19 @@ import { getTranslations } from "next-intl/server"
 import { ArrowLeft, Star, Activity, ThumbsUp } from "lucide-react"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchMemberStats, fetchPlayerActivities } from "@/lib/queries/activities"
-import { fetchMyProfileSummary } from "@/lib/profile/queries"
+import { fetchMyPeerActivities, fetchMyProfileSummary } from "@/lib/profile/queries"
 import { PlayerLevelGuide, type PlayerLevelGuideCopy } from "@/components/player/profile/PlayerLevelGuide"
 
 export default async function PlayerStatsPage() {
   const player = await requirePlayer()
-  const [t, profile, stats, activities] = await Promise.all([
+  const [t, profile, stats] = await Promise.all([
     getTranslations("playerStats"),
     fetchMyProfileSummary(),
     fetchMemberStats(player.memberId),
-    fetchPlayerActivities(player.memberId),
   ])
+  const rated = profile.compatibilityState !== undefined
+  const activities = await (rated ? fetchMyPeerActivities() : fetchPlayerActivities(player.memberId))
+    .catch(() => null)
 
   return (
     <div className="space-y-6 px-4 pb-7 pt-3">
@@ -29,27 +31,30 @@ export default async function PlayerStatsPage() {
 
       <section id="activity-stats" className="scroll-mt-24 space-y-3 border-t border-border pt-5" aria-labelledby="activity-stats-title">
         <h2 id="activity-stats-title" className="text-base font-semibold tracking-tight">{t("statsTitle")}</h2>
+        {rated && <p className="text-xs leading-5 text-muted-foreground">{t("countRule")}</p>}
         <div className="grid grid-cols-3 gap-2">
-          <StatBox icon={Activity} label={t("activities")} value={stats?.activity_count ?? 0} />
+          <StatBox icon={Activity} label={t("activities")} value={profile.activityCount} />
           <StatBox icon={Star} label={t("reviews")} value={stats?.review_count ?? 0} />
           <StatBox icon={ThumbsUp} label={t("avgScore")} value={stats?.avg_review_score?.toFixed(1) ?? "-"} />
         </div>
 
         <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
           <h3 className="text-sm font-semibold">{t("recentActivities")}</h3>
-          {activities.length === 0 ? (
+          {activities === null ? (
+            <p role="alert" className="text-xs leading-5 text-muted-foreground">{t("activitiesUnavailable")}</p>
+          ) : activities.length === 0 ? (
             <div className="py-5 text-center">
               <Activity className="mx-auto mb-2 size-6 text-primary/50" aria-hidden="true" />
-              <p className="text-xs leading-5 text-muted-foreground">{t("noActivities")}</p>
+              <p className="text-xs leading-5 text-muted-foreground">{t(rated ? "noRatedActivities" : "noActivities")}</p>
             </div>
           ) : (
-            activities.slice(0, 10).map((activity) => (
+            activities.map((activity) => (
               <div key={activity.id} className="flex items-start justify-between gap-3 border-b border-border py-2 last:border-0">
                 <div className="min-w-0">
                   <p className="break-words text-sm font-medium">{activity.title}</p>
-                  <p className="text-xs text-muted-foreground">{activity.location}</p>
+                  {activity.location && <p className="text-xs text-muted-foreground">{activity.location}</p>}
                 </div>
-                <time dateTime={activity.activity_date} className="shrink-0 text-xs tabular-nums text-muted-foreground">{activity.activity_date}</time>
+                {activity.activity_date && <time dateTime={activity.activity_date} className="shrink-0 text-xs tabular-nums text-muted-foreground">{activity.activity_date}</time>}
               </div>
             ))
           )}

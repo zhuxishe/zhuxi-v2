@@ -426,9 +426,13 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, filter, ig
           {isSuperAdmin && !isHistoricalRecord && !isAnonymized ? <Suspense fallback={<MemberPeerScoreCard result={{ status: "loading" }} />}>
             <MemberPeerScorePanel memberId={memberId} />
           </Suspense> : null}
+          {canModifyHighRisk && data.account?.accountStatus === "active" && data.member.status === "approved"
+            && data.member.membershipType === "player" && data.member.raw.is_test !== true && (
+            <ModuleLink href={`/admin/peer-scores/${encodeURIComponent(memberId)}`} label="查看或调整合拍分" />
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
             <RecordPanel title="活动统计" record={data.dynamicStats} />
-            <RecordPanel title="个人主页运营指标" record={data.profileMetrics} />
+            <RecordPanel title="个人主页运营指标（旧合拍分仅供追溯）" record={data.profileMetrics} />
             <RecordPanel title="匹配与互评" record={data.matching} />
           </div>
           <RecordCollection title="匹配问卷" records={data.matchRoundSubmissions} />
@@ -436,7 +440,7 @@ export function Member360Hub({ data, activeTab, adminRole, auditPage, filter, ig
           <RecordCollection title="剧本授权与参与记录" records={data.scriptPlayRecords} />
           <section className="rounded-xl border border-border bg-card p-4">
             <h3 className="font-semibold">活动互评</h3>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">有效单项活动评分用于后台长期合拍分试算，会员端运营分保持独立。此处不展示举报人身份、举报原文或内部审核说明。</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">有效单项活动评分用于计算长期合拍分。此处不展示举报人身份、举报原文或内部审核说明。</p>
             {isSuperAdmin ? <div className="mt-3"><ModuleLink href={`/admin/activity-reviews?memberId=${encodeURIComponent(memberId)}`} label="查看该成员的活动互评" /></div> : <p className="mt-2 text-xs text-muted-foreground">涉及成员的互评明细请由有权限的管理员在活动互评中查看。</p>}
           </section>
           <div className="flex flex-wrap gap-2">

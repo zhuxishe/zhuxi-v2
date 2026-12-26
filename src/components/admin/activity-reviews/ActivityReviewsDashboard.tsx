@@ -44,7 +44,7 @@ export function ActivityReviewsDashboard({ data, actions, requirements, satisfac
 
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-xs font-medium text-primary">活动后的真实互动反馈</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">活动互评</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">管理参与名单、体验评分与独立举报。有效单项评分用于后台长期合拍分试算，会员端运营分保持独立。</p></div>
+      <div><p className="text-xs font-medium text-primary">活动后的真实互动反馈</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">活动互评</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">管理参与名单、体验评分与独立举报。有效单项评分计入长期合拍分，自动分每天于日本时间 03:00 更新。</p></div>
       {context ? <Link href={`/admin/matching/rounds/${context.roundId}`} className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-muted">查看报名轮次</Link> : null}
     </header>
     {data.setupRequired ? <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm leading-6 text-amber-950">活动互评的数据迁移尚未就绪。请完成数据库升级后再确认名册及开放互评；此页面暂不提供提交操作。</div> : <>

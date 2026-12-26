@@ -220,12 +220,8 @@ export default async function PlayerHomePage() {
         <PlayerHomeStatus
           title={t("status.title")}
           compatibility={{
-            label: t("status.compatibility"),
-            value: profile.compatibilityStatus === "published" && profile.compatibilityScore != null
-              ? t("status.scoreValue", { score: profile.compatibilityScore.toFixed(1) })
-              : t("status.scorePending"),
-            hint: profile.compatibilityStatus === "published" ? t("status.viewProfile") : t("status.viewMatches"),
-            href: profile.compatibilityStatus === "published" ? "/app/profile" : "/app/matches#matching",
+            state: profile.compatibilityState,
+            score: profile.compatibilityScore,
           }}
           growth={{
             label: t("status.growth"),

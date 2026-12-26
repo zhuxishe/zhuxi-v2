@@ -1,6 +1,7 @@
 export type MemberLevel = 1 | 2 | 3
 
 export type CompatibilityStatus = "pending" | "published"
+export type CompatibilityState = "locked" | "accumulating" | "published"
 
 export type ProfileScoreSource = "initial" | "manual"
 
@@ -25,6 +26,7 @@ export interface PlayerProfileSummary {
   level: MemberLevel
   compatibilityScore: number | null
   compatibilityStatus: CompatibilityStatus
+  compatibilityState?: CompatibilityState
   activityCount: number
   lastActivityAt: string | null
   communityProfileId: string | null
@@ -43,6 +45,7 @@ export interface CommunityMemberProfileMetrics {
   level: MemberLevel
   compatibilityScore: number | null
   compatibilityStatus: CompatibilityStatus
+  compatibilityState?: CompatibilityState
   activityCount: number
 }
 

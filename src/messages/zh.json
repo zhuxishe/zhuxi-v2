@@ -302,6 +302,19 @@
     "processing": "处理中...",
     "operationFailed": "操作失败"
   },
+  "compatibility": {
+    "label": "合拍分",
+    "locked": "未开放",
+    "accumulating": "累积中",
+    "pending": "待评估",
+    "score": "{score} 分",
+    "help": "查看规则",
+    "title": "合拍分说明",
+    "start": "收到首条有效评价后，合拍分开始累积。",
+    "threshold": "合拍分满分为 5 分。收到至少 2 位不同伙伴的活动评价，且参与3 场以上活动后，合拍分才会公开。",
+    "schedule": "每天 03:00（日本时间）统一发布和更新。",
+    "close": "知道了"
+  },
   "profile": {
     "title": "我的",
     "name": "姓名",
@@ -859,6 +872,9 @@
     "avgScore": "平均分",
     "recentActivities": "最近活动",
     "noActivities": "还没有参加过活动",
+    "countRule": "只统计收到有效评价的活动，同一场活动只计 1 次。",
+    "noRatedActivities": "还没有收到有效评价的活动",
+    "activitiesUnavailable": "暂时无法读取最近活动，请稍后重试。",
     "subtitle": "了解当前等级、等级权益与成长规则。",
     "backToProfile": "返回个人资料",
     "statsTitle": "活动与评价概览",

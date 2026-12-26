@@ -6,6 +6,7 @@ import { CommunityAvatar } from "@/components/community/CommunityAvatar"
 import { CommunityEmptyState } from "@/components/community/CommunityEmptyState"
 import { CommunityPostCard, type CommunityPostCardLabels } from "@/components/community/CommunityPostCard"
 import { SectionHeader } from "@/components/community/SectionHeader"
+import { CompatibilityMetric } from "@/components/player/CompatibilityMetric"
 import { CommunityPostMenu } from "../../_components/CommunityPostMenu"
 import { CommunityProfileActions } from "../../_components/CommunityProfileActions"
 import { PostCardActions } from "../../_components/PostCardActions"
@@ -35,14 +36,7 @@ export default async function CommunityProfilePage({ params }: PageProps) {
         <p className="mt-1 text-xs text-muted-foreground">{locale === "ja" ? `${date}から参加` : `加入社区于 ${date}`}</p>
         <div className="mt-4 grid min-h-[4.5rem] grid-cols-3 overflow-hidden rounded-xl bg-secondary/70 px-1 py-2">
           <ProfileMetric label={locale === "ja" ? "レベル" : "等级"} value={levelLabel(data.metrics.level, locale)} />
-          <ProfileMetric
-            label={locale === "ja" ? "相性スコア" : "合拍分"}
-            value={data.metrics.compatibilityScore == null
-              ? (locale === "ja" ? "評価待ち" : "待评估")
-              : data.metrics.compatibilityScore.toFixed(1)}
-            bordered
-            compact={data.metrics.compatibilityScore == null}
-          />
+          <CompatibilityMetric variant="community" state={data.metrics.compatibilityState} score={data.metrics.compatibilityScore} />
           <ProfileMetric label={locale === "ja" ? "活動" : "活动"} value={`${data.metrics.activityCount} ${locale === "ja" ? "回" : "次"}`} bordered />
         </div>
         {!self && <CommunityProfileActions profileId={data.profile.id} locale={locale} />}
@@ -53,11 +47,11 @@ export default async function CommunityProfilePage({ params }: PageProps) {
   )
 }
 
-function ProfileMetric({ label, value, bordered = false, compact = false }: { label: string; value: string; bordered?: boolean; compact?: boolean }) {
+function ProfileMetric({ label, value, bordered = false }: { label: string; value: string; bordered?: boolean }) {
   return (
     <div className={`flex min-w-0 flex-col items-center justify-center px-1 ${bordered ? "border-l border-border" : ""}`}>
       <span className="text-[11px] leading-5 text-muted-foreground">{label}</span>
-      <span className={`mt-0.5 max-w-full break-words font-semibold leading-5 text-primary ${compact ? "text-xs" : "text-sm"}`}>{value}</span>
+      <span className="mt-0.5 max-w-full break-words text-sm font-semibold leading-5 text-primary">{value}</span>
     </div>
   )
 }

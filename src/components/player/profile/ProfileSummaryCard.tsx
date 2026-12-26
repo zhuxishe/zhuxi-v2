@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
-import type { MemberLevel } from "@/lib/profile/types"
+import type { CompatibilityState, MemberLevel } from "@/lib/profile/types"
 import { MemberLevelIcon } from "@/components/MemberLevelIcon"
+import { CompatibilityMetric } from "@/components/player/CompatibilityMetric"
 import { ProfileAvatar } from "./ProfileAvatar"
 
 export interface ProfileSummaryCardLabels {
@@ -10,9 +11,7 @@ export interface ProfileSummaryCardLabels {
   memberNumber: string
   memberNumberPending: string
   level: string
-  matchScore: string
   activities: string
-  matchScorePending: string
   activityUnit: string
   editProfile: string
 }
@@ -26,6 +25,7 @@ interface ProfileSummaryCardProps {
   level: MemberLevel
   levelLabel: string
   matchScore: number | null
+  matchScoreState?: CompatibilityState
   activityCount: number
   labels: ProfileSummaryCardLabels
 }
@@ -39,6 +39,7 @@ export function ProfileSummaryCard({
   level,
   levelLabel,
   matchScore,
+  matchScoreState,
   activityCount,
   labels,
 }: ProfileSummaryCardProps) {
@@ -69,12 +70,7 @@ export function ProfileSummaryCard({
 
       <div className="grid min-h-[4.25rem] grid-cols-3 border-t border-border/80 bg-secondary/65 px-2 py-2.5">
         <Stat label={labels.level} value={levelLabel} href="/app/profile/stats" />
-        <Stat
-          label={labels.matchScore}
-          value={matchScore == null ? labels.matchScorePending : matchScore.toFixed(1)}
-          bordered
-          compact={matchScore == null}
-        />
+        <CompatibilityMetric variant="profile" state={matchScoreState} score={matchScore} />
         <Stat
           label={labels.activities}
           value={`${activityCount} ${labels.activityUnit}`}
@@ -91,44 +87,28 @@ function Stat({
   value,
   href,
   bordered = false,
-  compact = false,
 }: {
   label: string
   value: string
-  href?: string
+  href: string
   bordered?: boolean
-  compact?: boolean
 }) {
-  const content = (
-    <>
+  return (
+    <Link
+      href={href}
+      className={`group flex min-w-0 flex-col items-center justify-center px-1 text-center transition-colors hover:bg-muted/30 active:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset ${bordered ? "border-l border-border" : ""}`}
+    >
       <span className="text-[11px] leading-4 text-muted-foreground">{label}</span>
       <span className="mt-1 flex max-w-full items-center justify-center gap-0.5">
-        <span className={`max-w-full break-words font-semibold leading-5 text-primary ${compact ? "text-xs" : "text-base"}`}>
+        <span className="max-w-full break-words text-base font-semibold leading-5 text-primary">
           {value}
         </span>
-        {href && (
-          <ChevronRight
-            className="size-3.5 shrink-0 text-primary/70 transition-transform group-hover:translate-x-0.5"
-            strokeWidth={1.8}
-            aria-hidden="true"
-          />
-        )}
+        <ChevronRight
+          className="size-3.5 shrink-0 text-primary/70 transition-transform group-hover:translate-x-0.5"
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
       </span>
-    </>
+    </Link>
   )
-
-  const className = `flex min-w-0 flex-col items-center justify-center px-1 text-center ${bordered ? "border-l border-border" : ""}`
-
-  if (href) {
-    return (
-      <Link
-        href={href}
-        className={`group transition-colors hover:bg-muted/30 active:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset ${className}`}
-      >
-        {content}
-      </Link>
-    )
-  }
-
-  return <div className={className}>{content}</div>
 }

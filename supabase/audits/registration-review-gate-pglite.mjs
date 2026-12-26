@@ -155,7 +155,7 @@ try {
   }
   // Existing historical, clean draft, and previously-used draft scope.
   if (process.env.ROUND_REGISTRATION_CAPACITY_FIXTURE === '1') {
-    registrationCapacityFixture = { db, query, read, as, call, signup, createRound, round, member, user }
+    registrationCapacityFixture = { db, query, read, as, call, signup, createRound, round, member, user, publishMatch }
   } else {
   await createRound(1,{status:'closed'})
   await signup(1,1);await signup(1,2);await peerSetup(1)

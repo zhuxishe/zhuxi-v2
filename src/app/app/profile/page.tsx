@@ -69,6 +69,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         level={profile.level}
         levelLabel={t(`levels.${profile.level}`)}
         matchScore={profile.compatibilityScore}
+        matchScoreState={profile.compatibilityState}
         activityCount={profile.activityCount}
         labels={{
           nicknameUnset: t("nicknameUnset"),
@@ -76,9 +77,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
           memberNumber: t("number"),
           memberNumberPending: t("memberNumberPending"),
           level: t("level"),
-          matchScore: t("matchScore"),
           activities: t("activities"),
-          matchScorePending: t("matchScorePending"),
           activityUnit: t("activityUnit"),
           editProfile: t("editProfileAria"),
         }}

@@ -302,6 +302,19 @@
     "processing": "処理中...",
     "operationFailed": "操作に失敗しました"
   },
+  "compatibility": {
+    "label": "相性スコア",
+    "locked": "開始前",
+    "accumulating": "集計中",
+    "pending": "評価待ち",
+    "score": "{score} 点",
+    "help": "仕組みを見る",
+    "title": "相性スコアについて",
+    "start": "初めて有効な評価を受けると、相性スコアの集計が始まります。",
+    "threshold": "相性スコアは5点満点です。イベントに3回以上参加し、2人以上の異なるメンバーから評価を受けると、スコアが公開されます。",
+    "schedule": "初回の公開とスコアの更新は毎日 03:00（日本時間）に行います。",
+    "close": "閉じる"
+  },
   "profile": {
     "title": "マイページ",
     "name": "氏名",
@@ -859,6 +872,9 @@
     "avgScore": "平均点",
     "recentActivities": "最近の活動",
     "noActivities": "まだ活動に参加していません",
+    "countRule": "有効な評価を受けたイベントだけを数えます。同じイベントで複数の評価を受けても 1 回と数えます。",
+    "noRatedActivities": "有効な評価を受けたイベントはまだありません",
+    "activitiesUnavailable": "最近の活動を読み込めませんでした。しばらくしてからもう一度お試しください。",
     "subtitle": "現在のレベル、特典、成長のルールを確認できます。",
     "backToProfile": "プロフィールに戻る",
     "statsTitle": "活動・評価の概要",

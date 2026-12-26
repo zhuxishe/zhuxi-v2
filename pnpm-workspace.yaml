@@ -2,6 +2,17 @@ packages:
   - 'packages/*'
 
 overrides:
+  # Web: keep ExcelJS's archive utilities and Next's build tools on fixed branches.
+  'jsdom@27>parse5': '8.1.1'
+  'eslint-plugin-react-hooks>zod': '4.6.6'
+  'exceljs>tmp': '0.2.7'
+  'exceljs>unzipper': '0.12.5'
+  'archiver-utils>glob': '14.0.9'
+  'readdir-glob>minimatch': '11.0.23'
+  'next>postcss': '8.5.35'
+  '@tailwindcss/postcss>postcss': '8.5.35'
+  'next>baseline-browser-mapping': '2.11.46'
+  'eslint-plugin-react-hooks>@babel/core': '7.29.21'
   'heic-decode>libheif-js': '1.23.7'
   axios: '>=1.15.2'
   '@babel/plugin-transform-modules-systemjs': '>=7.29.4'

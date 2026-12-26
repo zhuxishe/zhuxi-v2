@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const dest=resolve(root,'output/admin-participation-20261226')
 const require=createRequire(resolve(root,'package.json'))
-const {build}=createRequire(require.resolve('vitest'))('esbuild')
+const {build}=require('esbuild')
 const postcss=createRequire(require.resolve('@tailwindcss/postcss'))('postcss')
 const from=resolve(root,'src/app/globals.css')
 const css=await postcss([require('@tailwindcss/postcss')({base:root})]).process(readFileSync(from,'utf8'),{from})

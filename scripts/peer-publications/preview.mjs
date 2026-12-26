@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../',import.meta.url))
 const require = createRequire(resolve(root,'package.json'))
-const { build } = createRequire(require.resolve('vitest'))('esbuild')
+const { build } = require('esbuild')
 const postcss = createRequire(require.resolve('@tailwindcss/postcss'))('postcss')
 const tailwind = require('@tailwindcss/postcss')
 const dest = resolve(root, 'output/peer-publications-20261226')

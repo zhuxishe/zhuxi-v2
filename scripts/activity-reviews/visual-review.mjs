@@ -8,8 +8,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const require = createRequire(resolve(root, 'package.json'))
-const vitestRequire = createRequire(require.resolve('vitest'))
-const { build } = vitestRequire('esbuild')
+const { build } = require('esbuild')
 const tailwindRequire = createRequire(require.resolve('@tailwindcss/postcss'))
 const postcss = tailwindRequire('postcss')
 const tailwind = require('@tailwindcss/postcss')

@@ -6,6 +6,8 @@ import createNextIntlPlugin from "next-intl/plugin"
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
 
 const nextConfig: NextConfig = {
+  // ExcelJS runs on Node. Keep unzipper's optional, unused S3 adapter lazy.
+  serverExternalPackages: ["exceljs"],
   // Excel upload and its signed confirmation plan are separate bounded requests.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   // Auth Server Actions receive passwords; never print their arguments in dev logs.

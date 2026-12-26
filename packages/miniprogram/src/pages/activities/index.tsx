@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { supabaseQuery } from '../../lib/supabase'
 import { getMemberId } from '../../lib/member'
 import { requireAuth } from '../../lib/auth'
+import { loadParticipatedActivities, type MiniProfileActivities } from '../profile/load-profile-activities'
+import { ParticipationHistory } from './ParticipationHistory'
 import './index.scss'
 
 interface Activity {
@@ -17,7 +19,8 @@ interface Activity {
 }
 
 export default function Activities() {
-  const [activities, setActivities] = useState<Activity[]>([])
+  const [activities, setActivities] = useState<Activity[] | null>([])
+  const [recent, setRecent] = useState<MiniProfileActivities | null | 'error'>(null)
   const [loading, setLoading] = useState(true)
 
   useDidShow(() => {
@@ -27,8 +30,10 @@ export default function Activities() {
 
   const loadActivities = async () => {
     setLoading(true)
+    setRecent(null)
     try {
       const memberId = await getMemberId()
+      setRecent(await loadParticipatedActivities(memberId).catch(() => 'error' as const))
       const data = await supabaseQuery<Activity[]>('activity_records', {
         select: 'id,title,activity_date,activity_type,location,participant_count,duration_minutes',
         participant_ids: `cs.{${memberId}}`,
@@ -36,6 +41,7 @@ export default function Activities() {
       })
       setActivities(data || [])
     } catch (err) {
+      setActivities(null)
       console.error('加载活动失败:', err)
     } finally { setLoading(false) }
   }
@@ -44,7 +50,17 @@ export default function Activities() {
 
   return (
     <View className="activities-page">
-      {activities.length === 0 ? (
+      {recent === 'error' ? <Text className="empty-text">暂时无法读取最近活动，请稍后重试。</Text>
+        : recent && <ParticipationHistory recent={recent} />}
+      {recent && (activities === null || activities.length > 0) && (
+        <View className="history-title">
+          <Text className="activity-title">历史出席记录</Text>
+          <Text className="history-note">以下为原有出席明细，不另计入活动次数。</Text>
+        </View>
+      )}
+      {activities === null ? (
+        <Text className="empty-text">暂时无法读取历史出席记录，请稍后重试。</Text>
+      ) : activities.length === 0 && !recent ? (
         <View className="empty">
           <Text className="empty-text">暂无活动记录</Text>
           <Text className="empty-hint">参加活动后，记录会显示在这里</Text>

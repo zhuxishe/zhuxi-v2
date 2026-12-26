@@ -27,6 +27,7 @@ export interface PlayerProfileSummary {
   compatibilityScore: number | null
   compatibilityStatus: CompatibilityStatus
   compatibilityState?: CompatibilityState
+  activityCountBasis?: "participated"
   activityCount: number
   lastActivityAt: string | null
   communityProfileId: string | null
@@ -46,6 +47,7 @@ export interface CommunityMemberProfileMetrics {
   compatibilityScore: number | null
   compatibilityStatus: CompatibilityStatus
   compatibilityState?: CompatibilityState
+  activityCountBasis?: "participated"
   activityCount: number
 }
 

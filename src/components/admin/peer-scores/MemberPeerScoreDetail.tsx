@@ -83,7 +83,7 @@ export function MemberPeerScoreDetail({ data, publication = null }: { data: Deta
 
       {data.activities.length > 0 && <details className="mt-4 rounded-lg border border-border px-3 py-2">
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">全部关联活动（{data.activities.length} 场）</summary>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">这里还列出仅有报名或互评名册记录的活动。未收到有效评分的场次不计入玩家端活动数。</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">这里还列出仅有报名或互评名册记录的活动。标有「计入参与」的场次会计入玩家端活动次数。</p>
         <div className="my-3 grid gap-3 md:grid-cols-2">
           {data.activities.map(activity => <article key={activity.roundId} className="rounded-lg bg-muted/30 p-3">
             <h4 className="break-words text-sm font-medium">{activity.name || "未命名活动"}</h4>

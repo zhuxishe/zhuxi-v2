@@ -872,7 +872,7 @@
     "avgScore": "平均分",
     "recentActivities": "最近活动",
     "noActivities": "还没有参加过活动",
-    "countRule": "只统计收到有效评价的活动，同一场活动只计 1 次。",
+    "noParticipatedActivities": "暂无已结束的参与活动",
     "noRatedActivities": "还没有收到有效评价的活动",
     "activitiesUnavailable": "暂时无法读取最近活动，请稍后重试。",
     "subtitle": "了解当前等级、等级权益与成长规则。",

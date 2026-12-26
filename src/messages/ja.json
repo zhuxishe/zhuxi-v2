@@ -872,7 +872,7 @@
     "avgScore": "平均点",
     "recentActivities": "最近の活動",
     "noActivities": "まだ活動に参加していません",
-    "countRule": "有効な評価を受けたイベントだけを数えます。同じイベントで複数の評価を受けても 1 回と数えます。",
+    "noParticipatedActivities": "参加したイベントで、すでに終了したものはありません",
     "noRatedActivities": "有効な評価を受けたイベントはまだありません",
     "activitiesUnavailable": "最近の活動を読み込めませんでした。しばらくしてからもう一度お試しください。",
     "subtitle": "現在のレベル、特典、成長のルールを確認できます。",

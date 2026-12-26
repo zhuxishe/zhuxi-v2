@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server"
 import { ArrowLeft, Star, Activity, ThumbsUp } from "lucide-react"
 import { requirePlayer } from "@/lib/auth/player"
 import { fetchMemberStats, fetchPlayerActivities } from "@/lib/queries/activities"
-import { fetchMyPeerActivities, fetchMyProfileSummary } from "@/lib/profile/queries"
+import { fetchMyParticipatedActivities, fetchMyPeerActivities, fetchMyProfileSummary } from "@/lib/profile/queries"
 import { PlayerLevelGuide, type PlayerLevelGuideCopy } from "@/components/player/profile/PlayerLevelGuide"
 
 export default async function PlayerStatsPage() {
@@ -13,9 +13,13 @@ export default async function PlayerStatsPage() {
     fetchMyProfileSummary(),
     fetchMemberStats(player.memberId),
   ])
-  const rated = profile.compatibilityState !== undefined
-  const activities = await (rated ? fetchMyPeerActivities() : fetchPlayerActivities(player.memberId))
-    .catch(() => null)
+  // Choose the activity list from the same profile version as the total.
+  // A failed request must not silently replace participation with received reviews.
+  const participated = profile.activityCountBasis === "participated"
+  const rated = !participated && profile.compatibilityState !== undefined
+  const loadActivities = participated ? fetchMyParticipatedActivities
+    : rated ? fetchMyPeerActivities : () => fetchPlayerActivities(player.memberId)
+  const activities = await loadActivities().catch(() => null)
 
   return (
     <div className="space-y-6 px-4 pb-7 pt-3">
@@ -31,7 +35,6 @@ export default async function PlayerStatsPage() {
 
       <section id="activity-stats" className="scroll-mt-24 space-y-3 border-t border-border pt-5" aria-labelledby="activity-stats-title">
         <h2 id="activity-stats-title" className="text-base font-semibold tracking-tight">{t("statsTitle")}</h2>
-        {rated && <p className="text-xs leading-5 text-muted-foreground">{t("countRule")}</p>}
         <div className="grid grid-cols-3 gap-2">
           <StatBox icon={Activity} label={t("activities")} value={profile.activityCount} />
           <StatBox icon={Star} label={t("reviews")} value={stats?.review_count ?? 0} />
@@ -45,7 +48,7 @@ export default async function PlayerStatsPage() {
           ) : activities.length === 0 ? (
             <div className="py-5 text-center">
               <Activity className="mx-auto mb-2 size-6 text-primary/50" aria-hidden="true" />
-              <p className="text-xs leading-5 text-muted-foreground">{t(rated ? "noRatedActivities" : "noActivities")}</p>
+              <p className="text-xs leading-5 text-muted-foreground">{t(participated ? "noParticipatedActivities" : rated ? "noRatedActivities" : "noActivities")}</p>
             </div>
           ) : (
             activities.map((activity) => (

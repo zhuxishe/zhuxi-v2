@@ -79,7 +79,7 @@ export default function Profile() {
     <View className="profile">
       <OpenRoundCard card={roundCard} />
       <ProfileStatsCard activityCount={activities?.count ?? null} reviewCount={stats?.review_count || 0} avgReviewScore={stats?.avg_review_score ?? null} />
-      <RecentActivitiesCard activities={activities?.rows ?? null} rated={activities?.rated ?? false} />
+      <RecentActivitiesCard activities={activities?.rows ?? null} basis={activities?.basis ?? 'legacy'} />
       <ProfileSections profile={profile} />
       <View className="logout-btn" onClick={handleLogout}><Text className="logout-text">退出登录</Text></View>
     </View>

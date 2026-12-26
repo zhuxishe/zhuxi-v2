@@ -69,6 +69,7 @@ interface PlayerCompatibilityRow {
   compatibility_score: number | null
   compatibility_status: CompatibilityStatus
   compatibility_state?: CompatibilityState
+  activity_count_basis?: "participated"
 }
 
 interface PlayerProfileSummaryRow extends PlayerCompatibilityRow {
@@ -133,6 +134,10 @@ interface AdminMemberProfileMetricsRow {
 }
 
 interface ProfileRpcMap {
+  get_my_participated_activities: {
+    args: undefined
+    returns: unknown
+  }
   get_my_peer_activities: {
     args: undefined
     returns: unknown
@@ -232,7 +237,15 @@ export async function fetchMyProfileSummary(): Promise<PlayerProfileSummary> {
 }
 
 export async function fetchMyPeerActivities() {
-  const rows = await callProfileRpc("get_my_peer_activities")
+  return readRecentActivities("get_my_peer_activities")
+}
+
+export async function fetchMyParticipatedActivities() {
+  return readRecentActivities("get_my_participated_activities")
+}
+
+async function readRecentActivities(name: "get_my_peer_activities" | "get_my_participated_activities") {
+  const rows = await callProfileRpc(name)
   if (!Array.isArray(rows)) throw new ProfileDataError("PROFILE_RESPONSE_INVALID")
   return rows.map((row): { id: string; title: string; activity_date: string | null; location?: string } => {
     if (!row || typeof row.id !== "string" || typeof row.title !== "string"
@@ -273,6 +286,7 @@ function mapPlayerProfileSummary(row: PlayerProfileSummaryRow): PlayerProfileSum
     personalAvatarUrl: profileAvatarUrl(row.personal_avatar_path),
     level: memberLevel(row.level),
     ...playerCompatibility(row),
+    activityCountBasis: row.activity_count_basis,
     activityCount: row.activity_count,
     lastActivityAt: row.last_activity_at,
     communityProfileId: row.community_profile_id,
@@ -317,6 +331,7 @@ export async function fetchCommunityMemberProfileMetrics(
     schoolName: row.school_name,
     level: memberLevel(row.level),
     ...playerCompatibility(row),
+    activityCountBasis: row.activity_count_basis,
     activityCount: row.activity_count,
   }
 }

@@ -1,0 +1,68 @@
+import {createRoot} from 'react-dom/client'
+import {PlayerHomeStatus} from '@/components/player/home/PlayerHomeStatus'
+import {ProfileSummaryCard} from '@/components/player/profile/ProfileSummaryCard'
+import CommunityProfilePage from '@/app/app/community/profile/[memberId]/page'
+import PlayerStatsPage from '@/app/app/profile/stats/page'
+import {fetchMyProfileSummary} from '@/lib/profile/queries'
+import {ProfileStatsCard} from './packages/miniprogram/src/pages/profile/ProfileStatsCard'
+import {RecentActivitiesCard} from './packages/miniprogram/src/pages/profile/RecentActivitiesCard'
+import {loadProfileActivities} from './packages/miniprogram/src/pages/profile/load-profile-activities'
+import Activities from './packages/miniprogram/src/pages/activities/index'
+import {PeerScoreDirectory} from '@/components/admin/peer-scores/PeerScoreDirectory'
+import {normalizePeerScoreDirectoryControls} from '@/lib/member-master/peer-score-directory-controls'
+import {MemberPeerScoreDetail} from '@/components/admin/peer-scores/MemberPeerScoreDetail'
+import {memberPeerScoreDetailFixture,detailMemberId} from '@/lib/queries/__fixtures__/member-peer-score-detail'
+import {normalizeMemberPeerScoreDetail} from '@/lib/queries/member-peer-score-detail'
+import zh from '@/messages/zh.json'
+import ja from '@/messages/ja.json'
+const root=createRoot(document.getElementById('root'))
+let settings={member:7,view:'overview',lang:'zh',mark:true}
+window.rpc=name=>{
+  const {me,other,activities}=window.sample
+  const answers={get_my_profile_summary:me,get_community_member_profile_metrics:other,
+    [me.activity_count_basis==='participated'?'get_my_participated_activities':'get_my_peer_activities']:activities}
+  if(!answers[name])throw Error('Unsupported local fixture: '+name)
+  return answers[name]
+}
+async function draw(){
+  const {member,lang,view,mark}=settings
+  window.sample=samples[member];window.lang=lang
+  document.documentElement.lang=lang
+  document.body.classList.toggle('mark',mark)
+  const {name}=window.sample
+  const t=lang==='zh'?zh:ja
+  const home=t.playerHome.status,profile=t.profile
+  const data=await fetchMyProfileSummary()
+  const {activityCount,compatibilityScore,compatibilityState,level}=data
+  const levelLabel=profile.levels[level]
+  const community=await CommunityProfilePage({params:{memberId:data.communityProfileId}})
+  const stats=await PlayerStatsPage()
+  const mini=await loadProfileActivities(data.memberId,true,0)
+  const full=normalizeMemberPeerScoreDetail(memberPeerScoreDetailFixture(),detailMemberId)
+  full.summary.participationCount=4
+  full.activities.forEach(a=>{a.participationStatus='participated';a.registrationStatus='active'})
+  const previews={
+    overview:<div id="overview" className="player-app-theme bg-background">
+      <div id="home"><PlayerHomeStatus title={home.title} compatibility={{state:compatibilityState,score:compatibilityScore}}
+        growth={{label:home.growth,value:levelLabel,hint:home.activityCount.replace('{count}',activityCount),href:'/app/profile/stats'}}/></div>
+      <div id="profile"><h1 className="heading-display text-[2rem] font-semibold leading-tight tracking-tight" style={{marginBottom:12}}>{profile.title}</h1>
+        <ProfileSummaryCard avatarUrl={null} nickname={name} fullName={lang==='ja'?'サンプル':'示例账号'} schoolName="" memberNumber="DEMO" level={level} levelLabel={levelLabel}
+          matchScore={compatibilityScore} matchScoreState={compatibilityState} activityCount={activityCount} labels={{...profile,memberNumber:profile.number,editProfile:profile.editProfileAria}}/></div>
+      <section id="community">{community}</section>
+    </div>,
+    stats:<div id="stats" className="player-app-theme bg-background">{stats}</div>,
+    mini:<div className="mini"><div className="profile"><ProfileStatsCard activityCount={mini.count} reviewCount={0} avgReviewScore={null}/><RecentActivitiesCard activities={mini.rows} basis={mini.basis} rated={mini.rated}/></div></div>,
+    records:<div className="mini"><Activities/></div>,
+    admin:<div id="admin">
+      <h3>合拍分数名单</h3>
+      <PeerScoreDirectory result={{status:'ready',data:{members:[],total:0,page:1,pageSize:30,canViewMemberNumber:true}}} controls={normalizePeerScoreDirectoryControls()} canSearchMemberNumber/>
+      <h3>成员详情</h3>
+      <MemberPeerScoreDetail data={full}/>
+    </div>
+  }
+  root.render(<div data-view={view} data-member={member} key={member+view+lang}>{previews[view]}</div>)
+  if(view==='admin')setTimeout(()=>document.querySelector('#peer-score-reviews details')?.setAttribute('open',''),100)
+}
+window.change=async input=>{settings={...settings,...input};await draw()}
+window.addEventListener('message',event=>{if(event.source===parent&&event.data?.view)window.change(event.data)})
+draw()

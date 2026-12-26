@@ -46,7 +46,7 @@ describe("member peer-score detail display", () => {
     expect(html).toMatch(/受评活动数<\/dt><dd[^>]*>3 场<\/dd>/)
     expect(html).toMatch(/活动参与数<\/dt><dd[^>]*>—<\/dd>/)
     expect(html).toContain("全部关联活动（4 场）")
-    expect(html).toContain("未收到有效评分的场次不计入玩家端活动数")
+    expect(html).toContain("标有「计入参与」的场次会计入玩家端活动次数")
     expect(html).toContain("尚未收到评价的活动")
     expect(html).toContain("本场暂无有效评价")
     expect(html).toContain("报名已取消")

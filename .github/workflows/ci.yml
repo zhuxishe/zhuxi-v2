@@ -34,7 +34,10 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Check Web dependency security floors
+        run: pnpm run security:web
 
       - name: Typecheck
         run: pnpm run typecheck
@@ -46,11 +49,7 @@ jobs:
         run: pnpm run test:unit
 
       - name: Matching database regression
-        env:
-          PGLITE_MODULE: ${{ runner.temp }}/matching-audit/node_modules/@electric-sql/pglite/dist/index.js
-          ESBUILD_MODULE: ${{ runner.temp }}/matching-audit/node_modules/esbuild/lib/main.js
         run: |
-          npm install --prefix "$RUNNER_TEMP/matching-audit" --no-save --package-lock=false @electric-sql/pglite@0.3.14 esbuild@0.27.7
           node supabase/audits/matching-cancellation-boundary-pglite.mjs
           node supabase/audits/matching-eligibility-diagnostics-pglite.mjs
           node supabase/audits/matching-phase5-flow-pglite.mjs

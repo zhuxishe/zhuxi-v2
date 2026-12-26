@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs"
+import { readRoundMatrix } from "./round-import-matrix"
 import type { Availability } from "./types"
 import type { ParsedImportRow } from "./round-import-types"
 import { normalizeGameTypeChoice, normalizeGenderPref, normalizeImportName } from "./round-import-utils"
@@ -78,44 +78,11 @@ function buildAvailability(row: unknown[], dateColumns: Array<{ date: string; in
   return availability
 }
 
-function normalizeCellValue(value: ExcelJS.CellValue | undefined): unknown {
-  if (value == null) return ""
-  if (value instanceof Date) return value
-  if (typeof value !== "object") return value
-  if ("result" in value) return value.result ?? ""
-  if ("text" in value) return value.text ?? ""
-  if ("richText" in value) return value.richText.map((part) => part.text).join("")
-  if ("hyperlink" in value) {
-    const hyperlinkValue = value as { text?: string; hyperlink?: string }
-    return hyperlinkValue.text ?? hyperlinkValue.hyperlink ?? ""
-  }
-  return ""
-}
-
-async function readMatrix(buffer: Buffer): Promise<unknown[][]> {
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(buffer as any)
-  const sheet = workbook.worksheets[0]
-  if (!sheet) throw new Error("Excel 文件为空")
-
-  const width = Math.max(sheet.columnCount, sheet.actualColumnCount, 1)
-  return Array.from({ length: sheet.rowCount }, (_, rowIndex) => {
-    const row = sheet.getRow(rowIndex + 1)
-    return Array.from({ length: width }, (_, colIndex) =>
-      normalizeCellValue(row.getCell(colIndex + 1).value)
-    )
-  })
-}
-
-export async function parseRoundImportWorkbook(
-  buffer: Buffer,
-  activityStart: string,
-  activityEnd: string,
-): Promise<ParsedImportRow[]> {
-  const matrix = await readMatrix(buffer)
+export async function parseRoundImportWorkbook(buffer: Buffer, activityStart: string, activityEnd: string): Promise<ParsedImportRow[]> {
+  const { matrix, checkTime } = await readRoundMatrix(buffer)
   if (matrix.length < 2) throw new Error("Excel 文件没有可导入的数据")
 
-  const headers = (matrix[0] ?? []).map(normalizeHeader)
+  const headers = Array.from(matrix[0] ?? [], normalizeHeader)
   const nameIndex = findSingleColumn(headers, "姓名")
   const firstChoiceIndex = findSingleColumn(headers, "第一志愿")
   const secondChoiceIndex = findSingleColumn(headers, "第二志愿")
@@ -128,6 +95,7 @@ export async function parseRoundImportWorkbook(
     .map((row, index) => ({ row, rowNumber: index + 2 }))
     .filter(({ row }) => row.some((cell) => String(cell ?? "").trim() !== ""))
     .map(({ row, rowNumber }): ParsedImportRow => {
+      checkTime()
       const name = String(row[nameIndex] ?? "").trim()
       if (!name) throw new Error(`第 ${rowNumber} 行：姓名不能为空`)
 
@@ -173,6 +141,7 @@ export async function parseRoundImportWorkbook(
         },
       }
     })
+  checkTime()
   if (!rows.length) throw new Error("Excel 文件没有可导入的数据")
   return rows
 }

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const out=resolve(root,'output/player-activity-count-20261226')
 const require=createRequire(resolve(root,'package.json'))
-const {build}=createRequire(require.resolve('vitest'))('esbuild')
+const {build}=require('esbuild')
 const postcss=createRequire(require.resolve('@tailwindcss/postcss'))('postcss')
 const sass=createRequire(resolve(root,'packages/miniprogram/package.json'))('sass')
 const from=resolve(root,'src/app/globals.css')

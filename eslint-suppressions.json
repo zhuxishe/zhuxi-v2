@@ -1,0 +1,140 @@
+{
+  "packages/miniprogram/src/pages/activities/index.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/index/index.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/matches/index.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/edit-identity.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/edit-interests.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/edit-language.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/edit-more-interests.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/edit-personality.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/edit-tags.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/profile/index.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/scripts/detail.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/scripts/index.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "packages/miniprogram/src/pages/survey/index.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/app/admin/login/page.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/login/page.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/admin/MatchingBoardCsvAdjustment.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/admin/MatchingBoardView.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "src/components/admin/round-content/RoundAudiencePanel.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/admin/use-small-group-recommendations.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/auth/LoginSocialSection.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/player/PersonalitySelfAssessment.tsx": {
+    "react-hooks/refs": {
+      "count": 3
+    }
+  },
+  "src/components/player/PreInterviewForm.tsx": {
+    "react-hooks/refs": {
+      "count": 9
+    }
+  },
+  "src/components/player/SupplementaryForm.tsx": {
+    "react-hooks/refs": {
+      "count": 6
+    }
+  },
+  "src/components/player/profile/ProfileEditForm.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ui/MajorSearchSelect.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ui/SchoolSearchSelect.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ui/StationSearchSelect.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  }
+}

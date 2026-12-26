@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process"
 import type { NextConfig } from "next"
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants"
 import createNextIntlPlugin from "next-intl/plugin"
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
@@ -17,4 +19,9 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withNextIntl(nextConfig)
+export default function config(phase: string) {
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_BUILD) {
+    execFileSync(process.execPath, ["scripts/sync-pdfjs-assets.mjs"], { stdio: "inherit" })
+  }
+  return withNextIntl(nextConfig)
+}

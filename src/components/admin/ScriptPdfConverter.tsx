@@ -9,10 +9,8 @@ import {
   updatePageImages,
 } from "@/app/admin/scripts/[id]/convert-actions"
 import { adminAuditReasonIsValid } from "@/lib/member-master/audit-reason"
-import { createClient } from "@/lib/supabase/client"
+import { convertAndUpload, MAX_SIZE_MB, PdfLimitError } from "@/lib/scripts/pdf-conversion"
 
-const BUCKET = "scripts"
-const MAX_SIZE_MB = 100
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024
 
 interface Props {
@@ -68,6 +66,7 @@ export function ScriptPdfConverter({
       const result = await updatePageImages(scriptId, uploadedPaths, auditReason, paths, uploadBatchId)
       if ("error" in result && result.error) {
         const cleanupWarning = await safelyCleanupAmbiguousUpload(scriptId, uploadedPaths, auditReason)
+        setStatus(null)
         setError(cleanupWarning ? `${result.error}；${cleanupWarning}` : result.error)
         return
       }
@@ -84,7 +83,9 @@ export function ScriptPdfConverter({
         cleanupWarning = await safelyCleanupAmbiguousUpload(scriptId, uploadedPaths, auditReason)
       }
       console.error("[ScriptPdfConverter]", caught)
-      setError(cleanupWarning ? `PDF 转换失败；${cleanupWarning}` : "PDF 转换失败，请重试")
+      setStatus(null)
+      const message = caught instanceof PdfLimitError ? caught.message : "PDF 转换失败，请重试"
+      setError(cleanupWarning ? `${message}；${cleanupWarning}` : message)
     } finally {
       setConverting(false)
     }
@@ -251,45 +252,6 @@ function PageButton({
       {children}
     </button>
   )
-}
-
-async function convertAndUpload(
-  file: File,
-  scriptId: string,
-  batchId: string,
-  onProgress: (message: string) => void,
-  uploadedPaths: string[],
-) {
-  const { GlobalWorkerOptions, getDocument } = await import("pdfjs-dist")
-  GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.6.205/pdf.worker.min.mjs"
-
-  const buffer = await file.arrayBuffer()
-  const pdf = await getDocument({ data: buffer }).promise
-  if (pdf.numPages > 500) throw new Error("PDF exceeds 500 pages")
-  const supabase = createClient()
-  for (let index = 1; index <= pdf.numPages; index++) {
-    onProgress(`转换并上传 ${index}/${pdf.numPages}...`)
-    const page = await pdf.getPage(index)
-    const viewport = page.getViewport({ scale: 2 })
-    const canvas = document.createElement("canvas")
-    canvas.width = viewport.width
-    canvas.height = viewport.height
-    await page.render({ canvas, viewport }).promise
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Canvas encoding failed")), "image/webp", 0.75)
-    })
-    const padded = String(index).padStart(3, "0")
-    const path = `pages/${scriptId}/${batchId}/page_${padded}.webp`
-    // Record the attempted path before awaiting Storage. A network response
-    // can be lost after the object committed; server-side cleanup will verify
-    // current DB references before deleting this path.
-    uploadedPaths.push(path)
-    const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
-      contentType: "image/webp",
-      upsert: false,
-    })
-    if (error) throw new Error(`上传第 ${index} 页失败: ${error.message}`)
-  }
 }
 
 async function safelyCleanupAmbiguousUpload(

@@ -2,6 +2,7 @@ packages:
   - 'packages/*'
 
 overrides:
+  'heic-decode>libheif-js': '1.23.7'
   axios: '>=1.15.2'
   '@babel/plugin-transform-modules-systemjs': '>=7.29.4'
   brace-expansion: '>=5.0.6'

@@ -13,6 +13,7 @@ __pnache__
 
 # next.js
 /.next/
+/public/pdfjs/
 /out/
 
 # production

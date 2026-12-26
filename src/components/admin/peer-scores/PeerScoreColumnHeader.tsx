@@ -13,6 +13,7 @@ const SORT_LABELS = {
   score: ["从高到低", "从低到高"],
   reviewer_count: ["从多到少", "从少到多"],
   activity_count: ["从多到少", "从少到多"],
+  participation_count: ["从多到少", "从少到多"],
   review_count: ["从多到少", "从少到多"],
   sample_status: ["样本达标优先", "暂无有效评分优先"],
   latest_review_at: ["从新到旧（默认）", "从旧到新"],
@@ -41,9 +42,9 @@ export function PeerScoreColumnHeader({ column, label, controls }: {
     </Link>
   }
 
-  return <div className={isTime ? "lg:justify-self-end" : "lg:justify-self-center"}>
+  return <div className={isTime ? "max-sm:col-span-2 lg:justify-self-end" : "lg:justify-self-center"}>
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger type="button" className={`inline-flex min-h-10 flex-col items-center justify-center rounded-md border border-border bg-background px-2 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary lg:min-h-8 lg:border-0 lg:bg-transparent lg:px-1 ${sorted || filterLabel ? "text-primary" : "text-muted-foreground"}`}>
+      <PopoverTrigger type="button" className={`inline-flex min-h-10 w-full flex-col items-center justify-center rounded-md border border-border bg-background px-1 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary lg:min-h-8 lg:w-auto lg:border-0 lg:bg-transparent lg:px-1 ${sorted || filterLabel ? "text-primary" : "text-muted-foreground"}`}>
         <span className="inline-flex items-center gap-1 whitespace-nowrap">{label}<DirectionIcon aria-hidden="true" className="size-3" /></span>
         {sorted && <span className="sr-only">，{controls.direction === "desc" ? descending : ascending}</span>}
         {filterLabel && <span className="whitespace-nowrap text-[11px] font-normal">{filterLabel}</span>}

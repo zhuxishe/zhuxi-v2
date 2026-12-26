@@ -38,6 +38,7 @@ function member(value: unknown, canViewNumber: boolean): PeerScoreDirectoryMembe
     ...(item.publication !== undefined && { publication: normalizePublicationSummary(item.publication) }),
     memberId: item.member_id, memberNumber: nullableText(item.member_number), fullName: item.full_name, nickname: nullableText(item.nickname),
     score: item.score as number | null, reviewerCount: count(item.reviewer_count), activityCount: count(item.activity_count),
+    participationCount: item.participation_count === undefined ? undefined : count(item.participation_count),
     reviewCount: count(item.review_count), latestReviewAt: nullableText(item.latest_review_at), sampleStatus: item.sample_status as PeerScoreDirectoryMember["sampleStatus"],
   }
   if ((!canViewNumber && result.memberNumber !== null) || result.reviewerCount > result.reviewCount || result.activityCount > result.reviewCount

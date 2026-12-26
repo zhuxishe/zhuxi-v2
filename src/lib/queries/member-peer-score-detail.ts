@@ -57,6 +57,8 @@ function activity(value: unknown): PeerScoreDetailActivity {
   const row = record(value)
   return { roundId: uuid(row.round_id), name: text(row.round_name), activityStart: optionalDate(row.activity_start), activityEnd: optionalDate(row.activity_end),
     reviewCount: count(row.review_count), invalidReviewCount: count(row.invalid_review_count), reviewerCount: count(row.reviewer_count), averageScore: nullableScore(row.average_score),
+    participationStatus: row.participation_status === undefined ? undefined : choice(row.participation_status,
+      ["participated", "cancelled", "not_ended", "unmatched", "not_played", "excluded", "not_registered", "draft"] as const),
     registrationStatus: choice(row.registration_status, ["active", "cancelled", "none"] as const), inReviewRoster: bool(row.in_review_roster),
     rosterIncluded: row.roster_included === null ? null : bool(row.roster_included), rosterSource: row.roster_source === null ? null : choice(row.roster_source, ["registered", "manual"] as const) }
 }
@@ -77,6 +79,7 @@ export function normalizeMemberPeerScoreDetail(value: unknown, memberId: string)
   const data: MemberPeerScoreDetail = {
     member: { id: uuid(member.member_id), name: text(member.full_name), nickname: nullableText(member.nickname), memberNumber: canViewMemberNumber ? nullableText(member.member_number) : null },
     summary: { score: nullableScore(summary.score), reviewerCount: count(summary.reviewer_count), activityCount: count(summary.activity_count), reviewCount: count(summary.review_count),
+      participationCount: summary.participation_count === undefined ? undefined : count(summary.participation_count),
       eligibleForPublication: bool(summary.eligible_for_publication), latestReviewAt: optionalDate(summary.latest_review_at), sampleStatus: choice(summary.sample_status, ["unrated", "accumulating", "ready"] as const) },
     operationalScore: operational ? { score: nullableScore(operational.score), status: choice(operational.status, ["pending", "published"] as const), source: choice(operational.source, ["initial", "manual"] as const),
       internalNote: nullableText(operational.internal_note), publishedAt: optionalDate(operational.published_at), updatedAt: optionalDate(operational.updated_at),

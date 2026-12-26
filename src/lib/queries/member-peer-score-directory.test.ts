@@ -29,7 +29,7 @@ describe("member peer score directory query", () => {
     await expect(fetchMemberPeerScoreDirectory()).rejects.toThrow("ADMIN_REQUIRED")
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
-  it.each(["reviewer_count", "activity_count", "review_count", "sample_status"] as const)("passes search and filters alongside %s sorting", async (sort) => {
+  it.each(["reviewer_count", "activity_count", "participation_count", "review_count", "sample_status"] as const)("passes search and filters alongside %s sorting", async (sort) => {
     mocks.rpc.mockResolvedValueOnce({ data: { ...response, members: [], total: 0, sort, direction: "asc", sample_status: "ready" }, error: null })
     const result = await fetchMemberPeerScoreDirectory({ search: "  林秋  ", status: "ready", window: "7d", sort, direction: "asc" })
     expect(mocks.rpc).toHaveBeenCalledWith("admin_list_member_peer_scores", {
@@ -53,6 +53,15 @@ describe("member peer score directory query", () => {
     expect(result).toMatchObject({ status: "ready", data: { members: [{ publication: summary }] } })
     expect(JSON.stringify(result)).not.toContain("EXTRA")
     await expect(fetchMemberPeerScoreDirectory(selected)).rejects.toThrow("数据格式无效")
+  })
+  it("supports a positive participation count with no reviews, true zero, and pre-migration responses", () => {
+    const parse = (participation_count?: unknown) => normalizeMemberPeerScoreDirectory({
+      ...response, members: [{ ...emptyMember, participation_count }],
+    }, true).members[0]
+    expect(parse(4)).toMatchObject({ participationCount: 4, activityCount: 0, sampleStatus: "unrated" })
+    expect(parse(0).participationCount).toBe(0)
+    expect(parse().participationCount).toBeUndefined()
+    for (const invalid of [null, -1, 2.5, "3"]) expect(() => parse(invalid)).toThrow("数据格式无效")
   })
   it("allows member numbers when permitted by the database response", async () => {
     const numbered = { ...response, can_view_member_number: true, members: [{ ...emptyMember, member_number: "102" }] }

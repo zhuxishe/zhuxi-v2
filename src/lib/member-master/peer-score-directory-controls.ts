@@ -16,7 +16,8 @@ export const PEER_SCORE_DIRECTORY_SORTS: Array<{ value: PeerScoreDirectorySort; 
   { value: "latest_review_at", label: "最近收到评分" },
   { value: "score", label: "合拍分数" },
   { value: "reviewer_count", label: "不同评价人数" },
-  { value: "activity_count", label: "活动数" },
+  { value: "activity_count", label: "受评活动数" },
+  { value: "participation_count", label: "活动参与数" },
   { value: "review_count", label: "有效条数" },
   { value: "sample_status", label: "样本状态" },
 ]

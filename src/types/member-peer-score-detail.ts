@@ -12,6 +12,7 @@ export interface PeerScoreDetailSummary {
   score: number | null
   reviewerCount: number
   activityCount: number
+  participationCount?: number
   reviewCount: number
   eligibleForPublication: boolean
   latestReviewAt: string | null
@@ -28,7 +29,10 @@ export interface PeerScoreDetailReviewer {
   latestReviewAt: string | null
 }
 
+export type PeerParticipationStatus = "participated" | "cancelled" | "not_ended" | "unmatched" | "not_played" | "excluded" | "not_registered" | "draft"
+
 export interface PeerScoreDetailActivity {
+  participationStatus?: PeerParticipationStatus
   roundId: string
   name: string
   activityStart: string | null

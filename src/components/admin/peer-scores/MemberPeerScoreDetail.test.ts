@@ -43,7 +43,8 @@ describe("member peer-score detail display", () => {
   it("includes associated activities without ratings and distinguishes cancelled signup from roster inclusion", () => {
     const html = render()
     expect(html).toContain("只统计收到有效评分的活动，同一场只计一次")
-    expect(html).toMatch(/收到有效评分的活动<\/dt><dd[^>]*>3 场<\/dd>/)
+    expect(html).toMatch(/受评活动数<\/dt><dd[^>]*>3 场<\/dd>/)
+    expect(html).toMatch(/活动参与数<\/dt><dd[^>]*>—<\/dd>/)
     expect(html).toContain("全部关联活动（4 场）")
     expect(html).toContain("未收到有效评分的场次不计入玩家端活动数")
     expect(html).toContain("尚未收到评价的活动")
@@ -53,6 +54,21 @@ describe("member peer-score detail display", () => {
     expect(html).toContain(`/admin/matching/rounds/${detailRoundIds[3]}`)
     expect(html).toContain(`/admin/peer-scores/${detailMemberId}?roundId=${detailRoundIds[3]}`)
     expect(html).toContain(`/admin/members/${detailMemberId}?tab=activity`)
+  })
+
+  it("shows rated and participated counts independently and explains exclusions", () => {
+    const data = fixture()
+    data.summary.participationCount = 2
+    data.activities[0].participationStatus = "participated"
+    data.activities[1].participationStatus = "participated"
+    data.activities[2].participationStatus = "not_played"
+    data.activities[3].participationStatus = "cancelled"
+    const html = render(data)
+    expect(html).toMatch(/受评活动数<\/dt><dd[^>]*>3 场<\/dd>/)
+    expect(html).toMatch(/活动参与数<\/dt><dd[^>]*>2 场<\/dd>/)
+    expect(html).toContain("计入参与")
+    expect(html).toContain("不计参与 · 未成行")
+    expect(html).toContain("不计参与 · 已取消")
   })
 
   it("shows invalid reasons and routes moderation to the original activity without rendering report payloads", () => {

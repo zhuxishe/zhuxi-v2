@@ -34,6 +34,21 @@ describe("administrator peer-score detail data", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("admin_get_member_peer_score_detail", expect.objectContaining({ p_round_id: detailRoundIds[0] }))
   })
 
+  it("parses participation separately from received scores and rejects unsupported states", () => {
+    const base = memberPeerScoreDetailFixture()
+    const normalized = (participation_count: unknown, reason: string) => normalizeMemberPeerScoreDetail({
+      ...base, summary: { ...base.summary, participation_count },
+      activity_summaries: base.activity_summaries.map((item, index) => ({ ...item, participation_status: index ? "participated" : reason })),
+    }, detailMemberId)
+    for (const reason of ["cancelled", "not_ended", "unmatched", "not_played", "excluded", "not_registered", "draft"]) {
+      const result = normalized(3, reason)
+      expect(result.activities[0].participationStatus).toBe(reason)
+      expect(result.summary.participationCount).toBe(3)
+    }
+    expect(normalized(4, "participated").summary).toMatchObject({ activityCount: 3, participationCount: 4 })
+    expect(() => normalized(-1, "participated")).toThrow("数据格式无效")
+    expect(() => normalized(3, "other")).toThrow("数据格式无效")
+  })
   it("drops report payloads and unauthorized member numbers even if the RPC unexpectedly supplies them", () => {
     const value = memberPeerScoreDetailFixture()
     const result = normalizeMemberPeerScoreDetail({ ...value, can_view_member_number: false, report_details: "PRIVATE REPORT", reports: [{ details: "PRIVATE REPORT" }], reviews: value.reviews.map(row => ({ ...row, reporter_id: "private", report_details: "PRIVATE REPORT" })) }, detailMemberId)

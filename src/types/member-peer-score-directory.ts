@@ -1,6 +1,6 @@
 import type { PeerPublicationState, PeerPublicationSummary } from "./admin-peer-publication"
 
-export type PeerScoreDirectorySort = "score" | "reviewer_count" | "activity_count" | "review_count" | "sample_status" | "latest_review_at"
+export type PeerScoreDirectorySort = "score" | "reviewer_count" | "activity_count" | "participation_count" | "review_count" | "sample_status" | "latest_review_at"
 export type PeerScoreDirectoryDirection = "asc" | "desc"
 export type PeerScoreSampleStatus = "ready" | "accumulating" | "unrated"
 export type PeerScoreDirectoryStatus = "all" | PeerScoreSampleStatus
@@ -27,6 +27,7 @@ export interface PeerScoreDirectoryMember {
   score: number | null
   reviewerCount: number
   activityCount: number
+  participationCount?: number
   reviewCount: number
   latestReviewAt: string | null
   sampleStatus: PeerScoreSampleStatus

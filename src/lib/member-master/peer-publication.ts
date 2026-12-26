@@ -2,7 +2,8 @@ import { isReviewUuid, validReviewReason } from "@/lib/activity-reviews/validati
 import type { PeerPublicationChange, PeerPublicationMode, PeerPublicationSummary } from "@/types/admin-peer-publication"
 
 export const MODE_LABELS = { auto: "自动发布", manual: "手动指定", paused: "暂停公开" }
-export const RATED_ACTIVITY_COUNT_HELP = "活动数与玩家端一致，只统计收到有效评分的活动，同一场只计一次。"
+export const RATED_ACTIVITY_COUNT_HELP = "受评活动数与玩家端一致，只统计收到有效评分的活动，同一场只计一次。"
+export const PARTICIPATION_COUNT_HELP = "活动参与数按已结束的活动统计，含有效报名和补录。匹配活动需匹配成功或补录，取消、缺席和已确认未成行均不计入。"
 
 export function publicationLabel(publication: PeerPublicationSummary): string {
   if (publication.state === "locked") return "未开放"

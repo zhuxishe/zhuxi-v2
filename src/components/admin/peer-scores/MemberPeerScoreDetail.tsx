@@ -2,10 +2,11 @@ import Link from "next/link"
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
 import { formatAdminDate, formatAdminDateTime } from "@/lib/admin-datetime"
 import { PEER_SCORE_STATUS_LABELS } from "@/lib/member-master/peer-score-directory-controls"
-import { RATED_ACTIVITY_COUNT_HELP } from "@/lib/member-master/peer-publication"
+import { PARTICIPATION_COUNT_HELP, RATED_ACTIVITY_COUNT_HELP } from "@/lib/member-master/peer-publication"
 import type { MemberPeerScoreDetail as Detail, MemberPeerScoreDetailFilters, PeerScoreDetailReview } from "@/types/member-peer-score-detail"
 import type { AdminPeerPublication } from "@/types/admin-peer-publication"
 import { PeerPublicationPanel } from "./PeerPublicationPanel"
+import { ParticipationLabel } from "./ParticipationLabel"
 import { LegacyOperationalScore } from "./LegacyOperationalScore"
 
 const linkClass = "inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -46,14 +47,16 @@ export function MemberPeerScoreDetail({ data, publication = null }: { data: Deta
         <h3 id="peer-score-summary-title" className="font-semibold">实时互评统计</h3>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{PEER_SCORE_STATUS_LABELS[summary.sampleStatus]}</span>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Metric label="实时计算分" value={summary.score === null ? "暂无有效评分" : `${summary.score.toFixed(1)} / 5`} />
         <Metric label="不同评价人数" value={`${summary.reviewerCount} 人`} />
-        <Metric label="收到有效评分的活动" value={`${summary.activityCount} 场`} />
+        <Metric label="受评活动数" value={`${summary.activityCount} 场`} />
+        <Metric label="活动参与数" value={summary.participationCount === undefined ? "—" : `${summary.participationCount} 场`} />
         <Metric label="有效评分记录" value={`${summary.reviewCount} 条`} />
       </dl>
-      <p className="mt-4 text-sm leading-6">{summary.eligibleForPublication ? "已满足 2 位不同评价人、3 场活动的样本门槛。" : "公开样本门槛为 2 位不同评价人、3 场活动。"}自动分每天于日本时间 03:00 更新，实时计算分可能与当前公开分不同。</p>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">{RATED_ACTIVITY_COUNT_HELP}实时分按每位评价人的有效单项评分均值等权计算，不受下方筛选或分页影响。</p>
+      <p className="mt-4 text-sm leading-6">{summary.eligibleForPublication ? "已满足 2 位不同评价人、3 场受评活动的样本门槛。" : "公开样本门槛为 2 位不同评价人、3 场受评活动。"}自动分每天于日本时间 03:00 更新，实时计算分可能与当前公开分不同。</p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">{RATED_ACTIVITY_COUNT_HELP}<span className="block">{PARTICIPATION_COUNT_HELP}</span></p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">实时分按每位评价人的有效单项评分均值等权计算，不受下方筛选或分页影响。</p>
       {summary.latestReviewAt && <p className="mt-2 text-xs text-muted-foreground">最近收到有效评分：{formatAdminDateTime(summary.latestReviewAt)}（日本时间）</p>}
     </section>
 
@@ -86,6 +89,7 @@ export function MemberPeerScoreDetail({ data, publication = null }: { data: Deta
             <h4 className="break-words text-sm font-medium">{activity.name || "未命名活动"}</h4>
             <p className="mt-1 text-xs text-muted-foreground">{activityDates(activity.activityStart, activity.activityEnd)}</p>
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+              <ParticipationLabel status={activity.participationStatus} />
               <span className="rounded-full border border-border px-2 py-1">{activity.registrationStatus === "active" ? "已报名" : activity.registrationStatus === "cancelled" ? "报名已取消" : "无报名记录"}</span>
               {activity.inReviewRoster && <span className="rounded-full border border-border px-2 py-1">{activity.rosterIncluded ? "列入互评名册" : "已移出互评名册"}{activity.rosterSource === "manual" ? " · 管理员补录" : ""}</span>}
             </div>
@@ -133,7 +137,7 @@ export function MemberPeerScoreDetail({ data, publication = null }: { data: Deta
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 rounded-lg bg-muted/30 px-3 py-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-2 break-words text-lg font-semibold tabular-nums">{value}</dd></div>
+  return <div className="min-w-0 rounded-lg bg-muted/30 px-3 py-3 last:col-span-2 lg:last:col-span-1"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-2 break-words text-lg font-semibold tabular-nums">{value}</dd></div>
 }
 
 function activityDates(start: string | null, end: string | null) {

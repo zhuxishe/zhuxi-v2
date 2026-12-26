@@ -21,3 +21,14 @@
 
 - `node supabase/audits/peer-publications-pglite.mjs` 需要 CI 所用 PGlite，可用 PGLITE_MODULE 指定模块。调度只验证注册语句，PGlite 不运行实际 pg_cron 后台任务。
 - `node scripts/peer-publications/preview.mjs` 生成离线组件预览。使用合成数据和本地内存操作，未连接正式库。运行 `node scripts/peer-publications/verify.mjs` 做 Chromium 交互回归和截图。
+
+## 后台受评活动数与活动参与数
+
+`20261226073624_admin_peer_participation.sql` 仅扩展超级管理员的合拍分数名单和成员详情，保留原有查询签名。无需登记到场，不写入报名、评价、发布分或会员资料。
+
+- 「受评活动数」仍用 `score_summary.activity_count`。收到过有效评分的活动按场去重，继续用于玩家展示与合拍分公开资格。
+- 「活动参与数」按成员和活动去重。大型活动取已结束的有效报名或仍在名册中的人工补录。匹配活动取已结束、有有效报名且当前正式公布分组匹配成功的成员，或有效人工补录。已取消、已移出名册、未匹配且未补录、已确认未成行均不计入。排除测试、删除、草稿。大型活动优先按 eventEnd，缺失时与匹配活动一样取活动结束日次日东京零时。统计依赖业务记录，不能代替签到。
+- 未成行按本次公布结果核对。本人获批免除或本组全员申报且本人未被驳回时排除。仅有个人待处理申报时不排除，旧分组的决定不影响新分组。解绑登录账号不改变原分组记录。已取消仍保留有效历史评价的场次可能只计受评数。
+- 两个计数都在分页前按数值排序，零次和未收到评分的玩家一起排序，并列时依次按姓名及成员编号 UUID 排列。成员详情「全部关联活动」可查逐场计入状态，筛选评分不影响总数。旧库未提供参与数时显示「—」。
+
+本地验收先执行 `node supabase/audits/admin-peer-participation-pglite.mjs`。按顺序运行 `node scripts/peer-participation/sample.mjs`、`node scripts/peer-participation/build.mjs`、`node scripts/peer-participation/check.mjs`、`node scripts/peer-participation/compare.mjs` 生成模拟成员的前后版本和检查图。数据由隔离数据库中的实际查询产生，预览不向正式库发请求。

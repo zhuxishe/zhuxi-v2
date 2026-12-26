@@ -1,0 +1,56 @@
+import {createRoot} from 'react-dom/client'
+import {AdminSidebar} from '@/components/admin/AdminSidebar'
+import {AdminTopBar} from '@/components/admin/AdminTopBar'
+import {PeerScoreDirectory} from '@/components/admin/peer-scores/PeerScoreDirectory'
+import {MemberPeerScoreDetail} from '@/components/admin/peer-scores/MemberPeerScoreDetail'
+import {normalizeMemberPeerScoreDirectory} from '@/lib/queries/member-peer-score-directory'
+import {normalizeMemberPeerScoreDetail,parseMemberPeerScoreDetailFilters} from '@/lib/queries/member-peer-score-detail'
+import {normalizeAdminPeerPublication} from '@/lib/queries/admin-peer-publication'
+import {normalizePeerScoreDirectoryControls} from '@/lib/member-master/peer-score-directory-controls'
+const root=createRoot(document.getElementById('root'))
+const path='/admin/peer-scores'
+function render(){
+  const url=new URL(location.hash.slice(1)||path,'https://example.invalid')
+  const params=Object.fromEntries(url.searchParams)
+  const id=url.pathname.split('/')[3]
+  let body
+  if(id){
+    const data=normalizeMemberPeerScoreDetail(sample.details[id],id)
+    const publication=normalizeAdminPeerPublication(sample.publications[id],id)
+    const filters=parseMemberPeerScoreDetailFilters(params)
+    data.reviews=data.reviews.filter(r=>(!filters.roundId||r.roundId===filters.roundId)&&(filters.validity==='all'||r.valid===(filters.validity==='valid')))
+    data.filters=filters
+    data.total=data.reviews.length
+    body=<MemberPeerScoreDetail key={id} data={data} publication={publication}/>
+  }else{
+    const controls=normalizePeerScoreDirectoryControls(params)
+    const data=normalizeMemberPeerScoreDirectory(sample.directory,true)
+    const order=sample.orders[controls.sort+'-'+controls.direction]
+    const days=Number.parseInt(controls.reviewWindow)
+    data.members=order.map(id=>data.members.find(m=>m.memberId===id)).filter(m=>
+      (!controls.search||[m.fullName,m.nickname,m.memberNumber].join(' ').toLowerCase().includes(controls.search.toLowerCase()))&&
+      ['all',m.sampleStatus].includes(controls.status)&&['all',m.publication.mode,m.publication.state].includes(controls.publication)&&
+      (!days||Date.parse(m.latestReviewAt)>Date.now()-days*86400000))
+    data.total=data.members.length
+    body=<PeerScoreDirectory result={{status:'ready',data}} controls={controls} canSearchMemberNumber/>
+  }
+  root.render(<div className="flex h-screen bg-background">
+    <AdminSidebar role="super_admin"/>
+    <main className="flex-1 overflow-y-auto"><div className="min-w-0">
+      <AdminTopBar title={id?'成员合拍分数详情':'合拍分数'} admin={{name:'本地预览'}}/>{body}
+    </div></main>
+  </div>)
+  requestAnimationFrame(()=>{
+    window.scrollTo(0,0)
+    document.querySelector('main')?.scrollTo(0,0)
+  })
+}
+window.route=href=>{if(href.startsWith(path)){if(location.hash.slice(1)===href)render();else location.hash=href}}
+document.addEventListener('submit',e=>{
+  const form=e.target
+  if(!form.matches('form[method=get]'))return
+  e.preventDefault()
+  window.route(form.getAttribute('action')+'?'+new URLSearchParams(new FormData(form)))
+})
+window.addEventListener('hashchange',render)
+render()
